@@ -147,6 +147,8 @@ export const ClientCommandSchema = z.discriminatedUnion('type', [
   cmd('catalog.suggest', { query: CatalogQuerySchema }),
   cmd('catalog.play', { ref: RefSchema, action: CatalogPlayActionSchema }),
   cmd('catalog.thumb', { thumb: ThumbRefSchema }),
+  // 1.2, gated by capability `lyrics`.
+  cmd('lyrics.get', { videoId: VideoIdSchema }),
 ]);
 
 export type Hello = z.infer<typeof HelloSchema>;

@@ -148,6 +148,7 @@ object Capabilities {
     const val CATALOG_BROWSE = "catalog.browse"
     const val CATALOG_SEARCH = "catalog.search"
     const val CATALOG_THUMBNAILS = "catalog.thumbnails"
+    const val LYRICS = "lyrics"
 
     private class Requirement(val minor: Int, val capability: String)
 
@@ -158,6 +159,7 @@ object Capabilities {
         "catalog.search" to Requirement(1, CATALOG_SEARCH),
         "catalog.suggest" to Requirement(1, CATALOG_SEARCH),
         "catalog.thumb" to Requirement(1, CATALOG_THUMBNAILS),
+        "lyrics.get" to Requirement(2, LYRICS),
     )
 
     /**

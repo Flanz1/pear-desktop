@@ -49,12 +49,15 @@ fun QrScanner(onResult: (String) -> Unit, modifier: Modifier = Modifier) {
         val main = ContextCompat.getMainExecutor(context)
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var provider: ProcessCameraProvider? = null
+        var disposed = false
         providerFuture.addListener({
+            if (disposed) return@addListener
             val p = try {
                 providerFuture.get()
             } catch (_: Exception) {
                 return@addListener
             }
+            if (disposed) return@addListener
             provider = p
             val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val analysis = ImageAnalysis.Builder()
@@ -94,6 +97,7 @@ fun QrScanner(onResult: (String) -> Unit, modifier: Modifier = Modifier) {
         }, main)
 
         onDispose {
+            disposed = true
             provider?.unbindAll()
             executor.shutdown()
         }

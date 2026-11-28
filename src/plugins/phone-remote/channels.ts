@@ -8,4 +8,6 @@ export const CHANNELS = {
   setVolume: 'phone-remote:set-volume',
   catalogRequest: 'phone-remote:catalog-request',
   catalogReply: 'phone-remote:catalog-reply',
+  lyricsRequest: 'phone-remote:lyrics-request',
+  lyricsReply: 'phone-remote:lyrics-reply',
 } as const;

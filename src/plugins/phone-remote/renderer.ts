@@ -9,7 +9,11 @@
  */
 import { createRenderer } from '@/utils';
 
-import { createPageEnv, runCatalogRequest } from './catalog-page';
+import {
+  createPageEnv,
+  runCatalogRequest,
+  runLyricsRequest,
+} from './catalog-page';
 import { CHANNELS } from './channels';
 
 import type { CatalogRequest } from './catalog-types';
@@ -212,6 +216,24 @@ export const renderer = createRenderer<
           );
       },
     );
+    ctx.ipc.on(
+      CHANNELS.lyricsRequest,
+      (requestId: unknown, videoId: unknown) => {
+        if (typeof requestId !== 'string' || typeof videoId !== 'string') {
+          return;
+        }
+        runLyricsRequest(videoId, createPageEnv())
+          .then((reply) =>
+            ctx.ipc.send(CHANNELS.lyricsReply, requestId, reply),
+          )
+          .catch(() =>
+            ctx.ipc.send(CHANNELS.lyricsReply, requestId, {
+              ok: false,
+              code: 'unavailable',
+            }),
+          );
+      },
+    );
     ctx.ipc.on(CHANNELS.setVolume, (volume: unknown) => {
       const api = bridge.api;
       if (!api || typeof volume !== 'number' || !Number.isFinite(volume)) {
@@ -252,7 +274,9 @@ export const renderer = createRenderer<
       CHANNELS.requestSnapshot,
       CHANNELS.getQueue,
       CHANNELS.clearLike,
+      CHANNELS.setVolume,
       CHANNELS.catalogRequest,
+      CHANNELS.lyricsRequest,
     ]) {
       ctx.ipc.removeAllListeners(ch);
     }

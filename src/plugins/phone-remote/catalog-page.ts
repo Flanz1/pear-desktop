@@ -49,6 +49,7 @@ export const SEARCH_PARAMS = {
 
 export const PATHS = {
   browse: '/browse',
+  next: '/next',
   search: '/search',
   suggestions: '/music/get_search_suggestions',
   queue: '/music/get_queue',
@@ -1292,6 +1293,148 @@ export const runCatalogRequest = async (
     );
   }
   return fail('unavailable');
+};
+
+// ---- lyrics (1.2) ----
+
+export type LyricsPageReply =
+  | {
+      ok: true;
+      lines: { startSeconds: number; endSeconds: number | null; text: string }[] | null;
+      plain: string | null;
+      source: string | null;
+    }
+  | { ok: false; code: 'not_ready' | 'unavailable' };
+
+/** Finds the MUSIC_PAGE_TYPE_TRACK_LYRICS browseId in a `/next` response. */
+export const findLyricsBrowseId = (nextResp: unknown): string | null => {
+  const tabs = arr(
+    at(
+      nextResp,
+      'contents',
+      'singleColumnMusicWatchNextResultsRenderer',
+      'tabbedRenderer',
+      'watchNextTabbedResultsRenderer',
+      'tabs',
+    ),
+  );
+  for (const tab of tabs) {
+    const renderer = obj(at(tab, 'tabRenderer'));
+    if (!renderer || renderer.unselectable === true) continue;
+    const ep = obj(at(renderer, 'endpoint', 'browseEndpoint'));
+    const pageType = str(
+      at(
+        ep,
+        'browseEndpointContextSupportedConfigs',
+        'browseEndpointContextMusicConfig',
+        'pageType',
+      ),
+    );
+    if (pageType === 'MUSIC_PAGE_TYPE_TRACK_LYRICS') {
+      const browseId = id(ep?.browseId);
+      if (browseId) return browseId;
+    }
+  }
+  return null;
+};
+
+/** Extracts timed or plain lyrics and attribution from a lyrics `/browse` response. */
+export const parseLyricsBrowse = (
+  browseResp: unknown,
+): {
+  lines: { startSeconds: number; endSeconds: number | null; text: string }[] | null;
+  plain: string | null;
+  source: string | null;
+} => {
+  const contents = at(browseResp, 'contents');
+  const timed = arr(
+    at(
+      contents,
+      'elementRenderer',
+      'newElement',
+      'type',
+      'componentType',
+      'model',
+      'timedLyricsModel',
+      'lyricsData',
+      'timedLyricsData',
+    ),
+  );
+  if (timed.length > 0) {
+    const parsedLines: {
+      startSeconds: number;
+      endSeconds: number | null;
+      text: string;
+    }[] = [];
+    for (const item of timed) {
+      const o = obj(item);
+      const cue = obj(o?.cueRange);
+      const startMs = Number(cue?.startTimeMilliseconds);
+      if (!Number.isFinite(startMs) || startMs < 0) continue;
+      const endMsRaw = Number(cue?.endTimeMilliseconds);
+      const endSeconds =
+        Number.isFinite(endMsRaw) && endMsRaw >= startMs
+          ? endMsRaw / 1000
+          : null;
+      const rawText = str(o?.lyricLine)?.trim() ?? '';
+      parsedLines.push({
+        startSeconds: startMs / 1000,
+        endSeconds,
+        text: rawText === '♪' ? '' : rawText,
+      });
+    }
+    if (parsedLines.length > 0) {
+      const source =
+        str(
+          at(
+            contents,
+            'elementRenderer',
+            'newElement',
+            'type',
+            'componentType',
+            'model',
+            'timedLyricsModel',
+            'lyricsData',
+            'sourceMessage',
+          ),
+        )?.trim() || null;
+      return { lines: parsedLines, plain: null, source };
+    }
+  }
+
+  const shelf = obj(
+    at(
+      contents,
+      'sectionListRenderer',
+      'contents',
+      0,
+      'musicDescriptionShelfRenderer',
+    ),
+  );
+  const plain = textOf(shelf?.description).trim();
+  const source = textOf(shelf?.footer).trim() || null;
+  if (plain && plain !== 'Lyrics not available') {
+    return { lines: null, plain, source };
+  }
+  return { lines: null, plain: null, source: null };
+};
+
+/** Fetches lyrics for one videoId via YT Music's own `/next` -> `/browse`. */
+export const runLyricsRequest = async (
+  videoId: string,
+  env: PageEnv,
+): Promise<LyricsPageReply> => {
+  try {
+    const next = await env.fetch(PATHS.next, { videoId });
+    const browseId = findLyricsBrowseId(next);
+    if (!browseId) {
+      return { ok: true, lines: null, plain: null, source: null };
+    }
+    const browse = await env.fetch(PATHS.browse, { browseId });
+    return { ok: true, ...parseLyricsBrowse(browse) };
+  } catch {
+    return { ok: false, code: 'unavailable' };
+  }
 };
 
 // ---- the real page ----

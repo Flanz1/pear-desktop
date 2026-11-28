@@ -47,20 +47,24 @@ class CatalogUnitTest {
     )
 
     @Test
-    fun `hello is sent at 1_1`() {
-        assertEquals(ProtocolVersion(1, 1), ProtocolVersion.CURRENT)
+    fun `hello is sent at 1_2`() {
+        assertEquals(ProtocolVersion(1, 2), ProtocolVersion.CURRENT)
     }
 
     @Test
-    fun `catalog commands need minor 1 and the capability`() {
-        val all = listOf(Capabilities.CATALOG_BROWSE, Capabilities.CATALOG_SEARCH, Capabilities.CATALOG_THUMBNAILS)
+    fun `catalog and lyrics commands need their minor version and capability`() {
+        val all = listOf(Capabilities.CATALOG_BROWSE, Capabilities.CATALOG_SEARCH, Capabilities.CATALOG_THUMBNAILS, Capabilities.LYRICS)
         val v10 = ProtocolVersion(1, 0)
         val v11 = ProtocolVersion(1, 1)
+        val v12 = ProtocolVersion(1, 2)
         for (t in listOf("catalog.browse", "catalog.open", "catalog.play", "catalog.search", "catalog.suggest", "catalog.thumb")) {
             assertFalse(Capabilities.isCommandAvailable(t, v10, all), t)
             assertFalse(Capabilities.isCommandAvailable(t, v11, emptyList()), t)
             assertTrue(Capabilities.isCommandAvailable(t, v11, all), t)
         }
+        assertFalse(Capabilities.isCommandAvailable("lyrics.get", v11, all))
+        assertFalse(Capabilities.isCommandAvailable("lyrics.get", v12, emptyList()))
+        assertTrue(Capabilities.isCommandAvailable("lyrics.get", v12, listOf(Capabilities.LYRICS)))
         assertTrue(Capabilities.isCommandAvailable("player.play", v10, emptyList()))
         assertFalse(Capabilities.isCommandAvailable("catalog.search", v11, listOf(Capabilities.CATALOG_BROWSE)))
 

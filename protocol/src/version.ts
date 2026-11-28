@@ -7,7 +7,7 @@
  * does not understand.
  */
 
-export const PROTOCOL_VERSION = { major: 1, minor: 1 } as const;
+export const PROTOCOL_VERSION = { major: 1, minor: 2 } as const;
 
 export interface ProtocolVersion {
   major: number;
@@ -20,7 +20,7 @@ export interface ProtocolVersion {
  * after bumping PROTOCOL_VERSION.major.
  */
 export const DESKTOP_SUPPORTED: Readonly<Record<number, number>> = {
-  1: 1,
+  1: 2,
 };
 
 export type NegotiationResult =
@@ -70,6 +70,8 @@ export const CAPABILITIES = {
   catalogSearch: 'catalog.search',
   /** 1.1: catalog.thumb, and non-null `thumb` refs. Never advertised without catalog.browse. */
   catalogThumbnails: 'catalog.thumbnails',
+  /** 1.2: lyrics.get. */
+  lyrics: 'lyrics',
 } as const;
 
 export type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
@@ -84,6 +86,7 @@ export const COMMAND_REQUIREMENTS: Readonly<
   'catalog.search': { minor: 1, capability: CAPABILITIES.catalogSearch },
   'catalog.suggest': { minor: 1, capability: CAPABILITIES.catalogSearch },
   'catalog.thumb': { minor: 1, capability: CAPABILITIES.catalogThumbnails },
+  'lyrics.get': { minor: 2, capability: CAPABILITIES.lyrics },
 };
 
 /**

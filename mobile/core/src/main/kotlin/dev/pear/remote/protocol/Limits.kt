@@ -29,6 +29,10 @@ object Limits {
     const val THUMB_MAX_BYTES = 24 * 1024
     const val THUMB_MAX_PIXELS = 160
 
+    // Lyrics (1.2)
+    const val LYRICS_MAX_LINES = 1000
+    const val LYRICS_PLAIN_MAX = 65_536
+
     /** The phone pings every 30 s; the desktop drops connections silent for 90 s. */
     const val PING_INTERVAL_MS = 30_000L
 }
@@ -51,7 +55,7 @@ data class ProtocolVersion(val major: Int, val minor: Int) {
 
     companion object {
         /** The version this app implements. */
-        val CURRENT = ProtocolVersion(1, 1)
+        val CURRENT = ProtocolVersion(1, 2)
     }
 }
 

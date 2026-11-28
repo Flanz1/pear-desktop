@@ -166,7 +166,19 @@ sealed interface ServerMessage {
         override fun equals(other: Any?) = other is CatalogThumb && other.id == id && other.mime == mime && other.data == data
         override fun hashCode() = data.hashCode()
     }
+
+    // ---- 1.2, only in answer to lyrics.get ----
+
+    data class Lyrics(
+        val id: String,
+        val videoId: String,
+        val lines: List<LyricsLine>?,
+        val plain: String?,
+        val source: String?,
+    ) : ServerMessage
 }
+
+data class LyricsLine(val startSeconds: Double, val endSeconds: Double?, val text: String)
 
 data class PairDevice(val name: String, val model: String?)
 
@@ -267,5 +279,11 @@ sealed interface ClientCommand {
     }
     data class CatalogThumb(override val id: String, val thumb: String) : ClientCommand {
         override val type get() = "catalog.thumb"
+    }
+
+    // ---- 1.2 lyrics, gated with Capabilities.isCommandAvailable ----
+
+    data class LyricsGet(override val id: String, val videoId: String) : ClientCommand {
+        override val type get() = "lyrics.get"
     }
 }

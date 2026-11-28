@@ -103,13 +103,23 @@ class CatalogInteropTest {
     }
 
     @Test
-    fun `1_1 session with catalog - browse, search, suggest, play, open errors, thumbnails`() = runBlocking<Unit> {
+    fun `1_2 session with catalog and lyrics - browse, search, suggest, play, open errors, thumbnails, lyrics`() = runBlocking<Unit> {
         val (d, c, s) = connect(catalog = true)
-        assertEquals(ProtocolVersion(1, 1), s.welcome!!.protocol)
+        assertEquals(ProtocolVersion(1, 2), s.welcome!!.protocol)
         assertEquals(CatalogSupport(browse = true, search = true, thumbnails = true), s.catalog)
+        assertTrue(s.lyricsSupported)
+
+        val lyrics = (s.lyrics("dQw4w9WgXcQ") as Reply.Ok).value
+        assertEquals("dQw4w9WgXcQ", lyrics.videoId)
+        assertEquals(3, lyrics.lines?.size)
+        assertEquals("First lyric line", lyrics.lines?.get(1)?.text)
+        assertEquals("Synthetic", lyrics.source)
+        val missingLyrics = (s.lyrics("AAAAAAAAAAA") as Reply.Ok).value
+        assertNull(missingLyrics.lines)
+        assertNull(missingLyrics.plain)
 
         val trackThumb = c.player.value!!.state.track!!.thumb
-        assertNotNull(trackThumb, "1.1 session with thumbnails: Track.thumb is a ref")
+        assertNotNull(trackThumb, "1.1+ session with thumbnails: Track.thumb is a ref")
         assertEquals(24, trackThumb!!.length)
 
         val home = (s.browse(BrowseTarget.HOME) as Reply.Ok).value
@@ -151,16 +161,18 @@ class CatalogInteropTest {
     }
 
     @Test
-    fun `1_0 session - catalog is never sent, the connection stays up`() = runBlocking<Unit> {
+    fun `1_0 session - catalog and lyrics are never sent, the connection stays up`() = runBlocking<Unit> {
         val (d, c, s) = connect(catalog = true, hello = ProtocolVersion(1, 0))
         assertEquals(ProtocolVersion(1, 0), s.welcome!!.protocol)
         assertEquals(emptyList<String>(), s.welcome!!.capabilities)
         assertEquals(CatalogSupport.NONE, s.catalog)
+        assertFalse(s.lyricsSupported)
         assertFalse(c.player.value!!.state.track!!.thumbPresent, "1.0 sessions carry no thumb key")
         // More than the 3 invalid messages that would close a 1.0 connection.
         repeat(5) {
             assertEquals(Reply.NotAvailable, s.browse(BrowseTarget.HOME))
             assertEquals(Reply.NotAvailable, s.thumb("A".repeat(24)))
+            assertEquals(Reply.NotAvailable, s.lyrics("dQw4w9WgXcQ"))
         }
         assertEquals(CommandResult.Ok, s.togglePlay())
         assertTrue(c.status.value is ConnectionStatus.Connected)
@@ -170,13 +182,15 @@ class CatalogInteropTest {
     }
 
     @Test
-    fun `desktop without the catalog - 1_1 negotiated, no capabilities, nothing sent`() = runBlocking<Unit> {
+    fun `desktop without the catalog - 1_2 negotiated, no capabilities, nothing sent`() = runBlocking<Unit> {
         val (_, c, s) = connect(catalog = false)
-        assertEquals(ProtocolVersion(1, 1), s.welcome!!.protocol)
+        assertEquals(ProtocolVersion(1, 2), s.welcome!!.protocol)
         assertEquals(CatalogSupport.NONE, s.catalog)
+        assertFalse(s.lyricsSupported)
         assertNull(c.player.value!!.state.track!!.thumb)
         assertEquals(Reply.NotAvailable, s.search("x", SearchFilter.SONGS))
         assertEquals(Reply.NotAvailable, s.catalogPlay("A".repeat(24), CatalogAction.PLAY))
+        assertEquals(Reply.NotAvailable, s.lyrics("dQw4w9WgXcQ"))
         assertNull(c.thumbnails.load("A".repeat(24)))
         assertEquals(CommandResult.Ok, s.next())
         c.stop()

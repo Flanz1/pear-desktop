@@ -1,6 +1,6 @@
 {
   "$id": "https://github.com/Flanz1/pear-desktop/protocol/schema/client-handshake.schema.json",
-  "title": "First message from the phone (protocol 1.1)",
+  "title": "First message from the phone (protocol 1.2)",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "anyOf": [
     {

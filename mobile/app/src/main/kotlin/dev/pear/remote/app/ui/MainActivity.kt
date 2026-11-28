@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
                         }
                         Screen.NowPlaying -> RemoteScreen(vm, m, onBack = { vm.back() })
                         Screen.Queue -> QueueScreen(vm, m)
+                        Screen.Lyrics -> LyricsScreen(vm, m)
                     }
                 }
             }
