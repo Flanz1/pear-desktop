@@ -12,9 +12,9 @@ android {
         applicationId = "dev.pear.remote"
         minSdk = 26
         targetSdk = 35
-        versionCode = 110
+        versionCode = 120
         // Sent as client.version in the handshake: must match ^[0-9A-Za-z.+-]{1,32}$.
-        versionName = "1.1.0"
+        versionName = "1.2.0"
     }
 
     // Release signing comes only from the environment (the release workflow
