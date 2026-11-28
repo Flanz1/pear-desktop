@@ -76,6 +76,9 @@ import kotlinx.coroutines.delay
  * after track info, transport controls and the volume slider are measured,
  * so volume is always reachable on screen regardless of device height.
  */
+// Suppress Compose 1.8 / AGP 8.10 false positive (b/404183712) where
+// BoxWithConstraintsDetector misses K2 property getter references.
+@Suppress("UnusedBoxWithConstraintsScope")
 @Composable
 fun RemoteScreen(
     vm: RemoteViewModel,
@@ -141,14 +144,16 @@ fun RemoteScreen(
             .joinToString(" · ")
 
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val landscape = maxWidth > maxHeight && maxHeight < 440.dp
+            val availWidth = this.maxWidth
+            val availHeight = this.maxHeight
+            val landscape = availWidth > availHeight && availHeight < 440.dp
             if (landscape) {
                 Row(
                     Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val artSize = minOf(maxHeight, maxWidth * 0.4f, 320.dp)
+                    val artSize = minOf(availHeight, availWidth * 0.4f, 320.dp)
                     if (artSize >= 48.dp) {
                         Cover(
                             track.thumb,
@@ -175,12 +180,12 @@ fun RemoteScreen(
                             )
                         }
                         SeekBar(s, vm)
-                        Controls(s, vm, compact = maxHeight < 300.dp)
+                        Controls(s, vm, compact = availHeight < 300.dp)
                         VolumeRow(s, vm)
                     }
                 }
             } else {
-                val compactHeight = maxHeight < 580.dp
+                val compactHeight = availHeight < 580.dp
                 Column(
                     Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(if (compactHeight) 4.dp else 8.dp),
@@ -191,7 +196,7 @@ fun RemoteScreen(
                         Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val artSize = minOf(maxWidth, maxHeight, 400.dp)
+                        val artSize = minOf(this.maxWidth, this.maxHeight, 400.dp)
                         if (artSize >= 48.dp) {
                             Cover(
                                 track.thumb,

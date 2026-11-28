@@ -1,6 +1,7 @@
 package dev.pear.remote.app.ui
 
 import android.app.Application
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -50,7 +51,7 @@ sealed interface LyricsState {
     data class Loading(val videoId: String) : LyricsState
     data object NotSupported : LyricsState
     data class Loaded(val lyrics: ServerMessage.Lyrics) : LyricsState
-    data class Error(val videoId: String, val messageRes: Int) : LyricsState
+    data class Error(val videoId: String, @StringRes val messageRes: Int) : LyricsState
 }
 
 /** Steps of the pairing flow (SPEC 6.3). */

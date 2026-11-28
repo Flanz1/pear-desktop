@@ -112,37 +112,40 @@ fun LyricsScreen(vm: RemoteViewModel, modifier: Modifier = Modifier) {
             val currentSnap = snap
             val syncedLines = loaded?.lines
             val plainText = loaded?.plain
-            when {
-                track == null || currentSnap == null -> CenteredMessage(stringResource(R.string.remote_nothing_playing))
-                lyricsState is LyricsState.NotSupported -> CenteredMessage(stringResource(R.string.lyrics_update_desktop))
-                lyricsState is LyricsState.Loading || (lyricsState is LyricsState.Loaded && lyricsState.lyrics.videoId != videoId) -> {
-                    val loadingLabel = stringResource(R.string.loading)
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.semantics { contentDescription = loadingLabel })
+            if (track == null || currentSnap == null) {
+                CenteredMessage(stringResource(R.string.remote_nothing_playing))
+            } else {
+                when {
+                    lyricsState is LyricsState.NotSupported -> CenteredMessage(stringResource(R.string.lyrics_update_desktop))
+                    lyricsState is LyricsState.Loading || (lyricsState is LyricsState.Loaded && lyricsState.lyrics.videoId != videoId) -> {
+                        val loadingLabel = stringResource(R.string.loading)
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.semantics { contentDescription = loadingLabel })
+                        }
                     }
+                    lyricsState is LyricsState.Error && lyricsState.videoId == videoId -> {
+                        CenteredMessage(
+                            text = stringResource(lyricsState.messageRes),
+                            onRetry = { vm.loadLyrics(lyricsState.videoId, force = true) },
+                        )
+                    }
+                    loaded != null && syncedLines != null -> {
+                        SyncedLyricsView(
+                            lyrics = loaded,
+                            snap = currentSnap,
+                            autoFollow = autoFollow,
+                            onUserScroll = { autoFollow = false },
+                            onSeek = { sec ->
+                                autoFollow = true
+                                vm.command { seek(sec) }
+                            },
+                        )
+                    }
+                    loaded != null && plainText != null -> {
+                        PlainLyricsView(plainText, loaded.source)
+                    }
+                    loaded != null -> CenteredMessage(stringResource(R.string.lyrics_empty))
                 }
-                lyricsState is LyricsState.Error && lyricsState.videoId == videoId -> {
-                    CenteredMessage(
-                        text = stringResource(lyricsState.messageRes),
-                        onRetry = { vm.loadLyrics(lyricsState.videoId, force = true) },
-                    )
-                }
-                loaded != null && syncedLines != null -> {
-                    SyncedLyricsView(
-                        lyrics = loaded,
-                        snap = currentSnap,
-                        autoFollow = autoFollow,
-                        onUserScroll = { autoFollow = false },
-                        onSeek = { sec ->
-                            autoFollow = true
-                            vm.command { seek(sec) }
-                        },
-                    )
-                }
-                loaded != null && plainText != null -> {
-                    PlainLyricsView(plainText, loaded.source)
-                }
-                loaded != null -> CenteredMessage(stringResource(R.string.lyrics_empty))
             }
         }
 
