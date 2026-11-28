@@ -9,15 +9,13 @@
  */
 
 const KANA_RE = /[\u3040-\u309F\u30A0-\u30FF\uFF66-\uFF9F]/;
-const HANGUL_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
+const HANGUL_RE = /[ㄱ-ㅎㅏ-ㅣ가-힣]/;
 const CJK_RE = /[\u4E00-\u9FFF]/;
 const THAI_RE = /[\u0E00-\u0E7F]/;
-const INDIC_RE = /[\u0900-\u0D7F]/;
+const INDIC_RE =
+  /\p{Script=Devanagari}|\p{Script=Bengali}|\p{Script=Gurmukhi}|\p{Script=Gujarati}|\p{Script=Oriya}|\p{Script=Tamil}|\p{Script=Telugu}|\p{Script=Kannada}|\p{Script=Malayalam}/u;
 const CYRILLIC_RE = /[\u0400-\u04FF]/;
 const GREEK_RE = /[\u0370-\u03FF\u1F00-\u1FFF]/;
-
-const ANY_ROMANIZABLE_RE =
-  /[\u0370-\u03FF\u0400-\u04FF\u0900-\u0D7F\u0E00-\u0E7F\u1100-\u11FF\u1F00-\u1FFF\u3040-\u309F\u30A0-\u30FF\u3130-\u318F\u4E00-\u9FFF\uAC00-\uD7AF\uFF66-\uFF9F]/;
 
 export const hasJapaneseKana = (lines: readonly string[]): boolean =>
   lines.some((line) => KANA_RE.test(line));
@@ -41,7 +39,13 @@ export const hasGreekScript = (lines: readonly string[]): boolean =>
   lines.some((line) => GREEK_RE.test(line));
 
 export const hasRomanizableScript = (lines: readonly string[]): boolean =>
-  lines.some((line) => ANY_ROMANIZABLE_RE.test(line));
+  hasJapaneseKana(lines) ||
+  hasKoreanHangul(lines) ||
+  hasCjkIdeographs(lines) ||
+  hasThaiScript(lines) ||
+  hasIndicScript(lines) ||
+  hasCyrillicScript(lines) ||
+  hasGreekScript(lines);
 
 export const normalizeSpaces = (text: string): string =>
   text

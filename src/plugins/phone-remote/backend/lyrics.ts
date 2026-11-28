@@ -6,19 +6,19 @@
  * Pure Node (no Electron imports): runs under `node --test`.
  */
 import {
+  canonicalizeRomanized,
+  hasRomanizableScript,
+  isMeaningfullyDifferent,
+  romanizeBasicScripts,
+} from './romanize-core.ts';
+
+import {
   LIMITS,
   type ErrorCode,
   type LyricsLine,
   type LyricsMessage,
   type Track,
 } from '../../../../protocol/src/index.ts';
-
-import {
-  canonicalizeRomanized,
-  hasRomanizableScript,
-  isMeaningfullyDifferent,
-  romanizeBasicScripts,
-} from './romanize-core.ts';
 
 export interface LyricsPagePort {
   getLyrics(videoId: string): Promise<unknown>;
