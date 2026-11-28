@@ -100,6 +100,7 @@ class NsdDiscovery(context: Context) : EndpointResolver {
         }
         listener = null
         resolveQueue.clear()
+        _found.value = emptyMap()
     }
 
     // Before API 34, NsdManager resolves one service at a time.

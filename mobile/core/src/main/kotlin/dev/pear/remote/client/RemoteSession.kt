@@ -126,6 +126,10 @@ class RemoteSession internal constructor(
     /** Catalog features of this session; [CatalogSupport.NONE] before welcome and with 1.0 desktops. */
     val catalog: CatalogSupport get() = welcome?.let(CatalogSupport::of) ?: CatalogSupport.NONE
 
+    /** Whether the desktop advertises lyrics (protocol 1.2 + `lyrics` capability). */
+    val lyricsSupported: Boolean
+        get() = welcome?.let { Capabilities.isCommandAvailable("lyrics.get", it.protocol, it.capabilities) } ?: false
+
     private val ids = AtomicLong()
     private val pending = java.util.concurrent.ConcurrentHashMap<String, CompletableDeferred<ServerMessage?>>()
     private var invalidCount = 0
@@ -255,6 +259,7 @@ class RemoteSession internal constructor(
             is ServerMessage.CatalogPage -> pending.remove(msg.id)?.complete(msg)
             is ServerMessage.CatalogSuggestions -> pending.remove(msg.id)?.complete(msg)
             is ServerMessage.CatalogThumb -> pending.remove(msg.id)?.complete(msg)
+            is ServerMessage.Lyrics -> pending.remove(msg.id)?.complete(msg)
             is ServerMessage.Welcome, is ServerMessage.PairResult -> {
                 // Not valid after the handshake.
                 if (++invalidCount >= 3) {
@@ -412,6 +417,14 @@ class RemoteSession internal constructor(
     suspend fun thumb(ref: String): Reply<ServerMessage.CatalogThumb> =
         typed({ ClientCommand.CatalogThumb(it, ref) }, THUMB_TIMEOUT_MS, background = true)
 
+    // ---------- lyrics (1.2) ----------
+
+    /** lyrics.get for [videoId]. Refuses invalid video IDs without sending. */
+    suspend fun lyrics(videoId: String): Reply<ServerMessage.Lyrics> {
+        if (!Fields.isVideoId(videoId)) return Reply.Rejected(ErrorCode.BAD_MESSAGE)
+        return typed({ ClientCommand.LyricsGet(it, videoId) }, LYRICS_TIMEOUT_MS)
+    }
+
     suspend fun play() = send(ClientCommand::Play)
     suspend fun pause() = send(ClientCommand::Pause)
     suspend fun togglePlay() = send(ClientCommand::TogglePlay)
@@ -446,6 +459,7 @@ class RemoteSession internal constructor(
         const val SUGGEST_TIMEOUT_MS = 5_000L
         const val PLAY_TIMEOUT_MS = 15_000L
         const val THUMB_TIMEOUT_MS = 10_000L
+        const val LYRICS_TIMEOUT_MS = 15_000L
 
         // How long a requested volume is shown before the desktop's value wins.
         const val VOLUME_HOLD_NANOS = 1_500_000_000L

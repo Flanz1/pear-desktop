@@ -338,6 +338,14 @@
         "id": "c11",
         "thumb": "AAAAAAAAAAAAAAAA"
       }
+    },
+    {
+      "name": "lyrics.get",
+      "value": {
+        "type": "lyrics.get",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ"
+      }
     }
   ],
   "invalid": [
@@ -711,6 +719,21 @@
         "type": "catalog.thumb",
         "id": "c11",
         "thumb": null
+      }
+    },
+    {
+      "name": "lyrics.get invalid videoId",
+      "value": {
+        "type": "lyrics.get",
+        "id": "c12",
+        "videoId": "short"
+      }
+    },
+    {
+      "name": "lyrics.get missing videoId",
+      "value": {
+        "type": "lyrics.get",
+        "id": "c12"
       }
     }
   ]

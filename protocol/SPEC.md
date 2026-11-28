@@ -103,6 +103,7 @@ derived from real devices, or analytics.
 | ------- | ------------------------------------------------------------------------------------ |
 | 1.0     | Base protocol                                                                        |
 | 1.1     | Catalog commands and messages, three catalog error codes, `thumb` on Track/QueueItem |
+| 1.2     | Lyrics command (`lyrics.get`) and response (`lyrics`), `lyrics` capability           |
 
 - A desktop at 1.1 MAY advertise optional features in `welcome.capabilities`
   (`CAPABILITIES` in `src/version.ts`). A capability is meaningful only when

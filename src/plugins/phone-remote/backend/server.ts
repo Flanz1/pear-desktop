@@ -29,15 +29,16 @@ import {
 } from '../../../../protocol/src/index.ts';
 
 import type { DeviceStore } from './devices.ts';
+import type { LyricsHandler } from './lyrics.ts';
 import type { PairingController } from './pairing.ts';
 import type { z } from 'zod';
 
 export type QueueItem = z.infer<typeof QueueItemSchema>;
 
-/** Commands the player executes: everything but state/queue reads and the catalog. */
+/** Commands the player executes: everything but state/queue reads, catalog, and lyrics. */
 export type ControlCommand = Exclude<
   ClientCommand,
-  { type: 'state.get' | 'queue.get' | `catalog.${string}` }
+  { type: 'state.get' | 'queue.get' | 'lyrics.get' | `catalog.${string}` }
 >;
 
 /** What the server needs from the player. Implemented by player-bridge.ts. */
@@ -66,6 +67,8 @@ export interface RemoteServerOptions {
   player: PlayerPort;
   /** 1.1 catalog. Without it, no catalog capability is advertised. */
   catalog?: CatalogHandler;
+  /** 1.2 lyrics. Without it, the `lyrics` capability is not advertised. */
+  lyrics?: LyricsHandler;
   /** Called after any device record changes (pairing, last seen, revoke). */
   onDevicesChanged?: () => void;
   logger?: Logger;
@@ -200,6 +203,7 @@ export class RemoteServer {
     if (this.sweeper) clearInterval(this.sweeper);
     this.sweeper = null;
     this.opts.catalog?.clear();
+    this.opts.lyrics?.clear();
     for (const c of [...this.conns]) {
       if (c.deviceId) this.send(c, { type: 'server.closing', reason });
       this.close(c, CLOSE_CODES.goingAway);
@@ -476,6 +480,30 @@ export class RemoteServer {
       }
       return;
     }
+    if (cmd.type === 'lyrics.get') {
+      const lyrics = this.opts.lyrics;
+      if (!lyrics) {
+        this.sendError(conn, cmd.id, 'unknown_type', 'Not available');
+        return;
+      }
+      const state = player.getState();
+      const track =
+        state?.track && state.track.videoId === cmd.videoId
+          ? state.track
+          : null;
+      const answer = await lyrics
+        .handle(cmd.id, cmd.videoId, track)
+        .catch(() => ({
+          error: 'internal' as const,
+          message: 'Internal error',
+        }));
+      if ('error' in answer) {
+        this.sendError(conn, cmd.id, answer.error, answer.message);
+      } else if (!this.send(conn, answer)) {
+        this.sendError(conn, cmd.id, 'internal', 'Answer could not be sent');
+      }
+      return;
+    }
     if (cmd.type === 'state.get') {
       if (!player.getState()) {
         this.sendError(conn, cmd.id, 'not_ready', 'Player not loaded');
@@ -522,12 +550,18 @@ export class RemoteServer {
   }
 
   private capabilitiesFor(version: ProtocolVersion): string[] {
-    if (!this.opts.catalog || version.minor < 1) return [];
-    return [
-      CAPABILITIES.catalogBrowse,
-      CAPABILITIES.catalogSearch,
-      CAPABILITIES.catalogThumbnails,
-    ];
+    const caps: string[] = [];
+    if (this.opts.catalog && version.minor >= 1) {
+      caps.push(
+        CAPABILITIES.catalogBrowse,
+        CAPABILITIES.catalogSearch,
+        CAPABILITIES.catalogThumbnails,
+      );
+    }
+    if (this.opts.lyrics && version.minor >= 2) {
+      caps.push(CAPABILITIES.lyrics);
+    }
+    return caps;
   }
 
   /**

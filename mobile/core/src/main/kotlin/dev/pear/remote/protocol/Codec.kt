@@ -191,8 +191,34 @@ object ProtocolCodec {
                 }
                 ServerMessage.CatalogThumb(id, mime, data)
             }
+            "lyrics" -> lyrics(r)
             else -> throw InvalidMessage()
         }
+    }
+
+    private fun lyrics(r: Reader): ServerMessage.Lyrics {
+        r.keys("type", "id", "videoId", "lines", "plain", "source")
+        val lines = r.arrOrNull("lines", max = Limits.LYRICS_MAX_LINES)?.let { arr ->
+            if (arr.isEmpty()) throw InvalidMessage()
+            arr.map { lyricsLine(it.asObject()) }
+        }
+        return ServerMessage.Lyrics(
+            id = r.str("id", Fields::isRequestId),
+            videoId = r.str("videoId", Fields::isVideoId),
+            lines = lines,
+            plain = r.strOrNull("plain") { it.length in 1..Limits.LYRICS_PLAIN_MAX },
+            source = r.strOrNull("source", Fields::isText),
+        )
+    }
+
+    private fun lyricsLine(o: JsonObject): LyricsLine {
+        val r = Reader(o)
+        r.keys("startSeconds", "endSeconds", "text")
+        return LyricsLine(
+            startSeconds = r.seconds("startSeconds"),
+            endSeconds = r.secondsOrNull("endSeconds"),
+            text = r.str("text", Fields::isText),
+        )
     }
 
     /** Longest base64 text for a thumbnail of at most THUMB_MAX_BYTES (zod: ceil(n / 3) * 4). */
@@ -325,6 +351,7 @@ object ProtocolCodec {
             "catalog.suggest" -> listOf("query")
             "catalog.play" -> listOf("ref", "action")
             "catalog.thumb" -> listOf("thumb")
+            "lyrics.get" -> listOf("videoId")
             else -> emptyList()
         }
         r.keys(*(listOf("type", "id") + extra).toTypedArray())
@@ -367,6 +394,7 @@ object ProtocolCodec {
                 CatalogAction.fromWire(r.str("action"))?.takeIf { it != CatalogAction.OPEN } ?: throw InvalidMessage(),
             )
             "catalog.thumb" -> ClientCommand.CatalogThumb(id, r.str("thumb", Fields::isRef))
+            "lyrics.get" -> ClientCommand.LyricsGet(id, r.str("videoId", Fields::isVideoId))
             else -> throw InvalidMessage()
         }
     }
@@ -532,6 +560,12 @@ object ProtocolCodec {
             if (a.size > max) throw InvalidMessage()
             return a
         }
+
+        fun arrOrNull(k: String, max: Int): JsonArray? = when (val e = get(k)) {
+            is JsonNull -> null
+            is JsonArray -> if (e.size > max) throw InvalidMessage() else e
+            else -> throw InvalidMessage()
+        }
     }
 
     // ---------- encoding ----------
@@ -604,6 +638,7 @@ object ProtocolCodec {
                 put("action", JsonPrimitive(c.action.wire))
             }
             is ClientCommand.CatalogThumb -> put("thumb", JsonPrimitive(c.thumb))
+            is ClientCommand.LyricsGet -> put("videoId", JsonPrimitive(c.videoId))
             else -> Unit
         }
     }
@@ -747,6 +782,27 @@ object ProtocolCodec {
                 put("id", JsonPrimitive(m.id))
                 put("mime", JsonPrimitive(m.mime.wire))
                 put("data", JsonPrimitive(m.data))
+            }
+            is ServerMessage.Lyrics -> {
+                type("lyrics")
+                put("id", JsonPrimitive(m.id))
+                put("videoId", JsonPrimitive(m.videoId))
+                put(
+                    "lines",
+                    m.lines?.let { ls ->
+                        buildJsonArray {
+                            ls.forEach { l ->
+                                add(buildJsonObject {
+                                    put("startSeconds", num(l.startSeconds))
+                                    put("endSeconds", l.endSeconds?.let(::num) ?: JsonNull)
+                                    put("text", JsonPrimitive(l.text))
+                                })
+                            }
+                        }
+                    } ?: JsonNull,
+                )
+                put("plain", m.plain.json())
+                put("source", m.source.json())
             }
         }
     }

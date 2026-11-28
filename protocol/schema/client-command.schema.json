@@ -1,6 +1,6 @@
 {
   "$id": "https://github.com/Flanz1/pear-desktop/protocol/schema/client-command.schema.json",
-  "title": "Phone command after welcome (protocol 1.1)",
+  "title": "Phone command after welcome (protocol 1.2)",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "oneOf": [
     {
@@ -504,6 +504,29 @@
         "type",
         "id",
         "thumb"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "lyrics.get"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,64}$"
+        },
+        "videoId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{11}$"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "videoId"
       ],
       "additionalProperties": false
     }

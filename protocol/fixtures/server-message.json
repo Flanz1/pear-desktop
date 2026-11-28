@@ -788,6 +788,55 @@
         "message": "catalog.browse is not available",
         "supported": null
       }
+    },
+    {
+      "name": "lyrics synced",
+      "value": {
+        "type": "lyrics",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": [
+          {
+            "startSeconds": 0,
+            "endSeconds": 18.5,
+            "text": ""
+          },
+          {
+            "startSeconds": 18.5,
+            "endSeconds": 22.1,
+            "text": "We're no strangers to love"
+          },
+          {
+            "startSeconds": 22.1,
+            "endSeconds": null,
+            "text": "You know the rules and so do I"
+          }
+        ],
+        "plain": null,
+        "source": "LRCLib"
+      }
+    },
+    {
+      "name": "lyrics plain",
+      "value": {
+        "type": "lyrics",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": null,
+        "plain": "We're no strangers to love\nYou know the rules and so do I",
+        "source": "Source: Musixmatch"
+      }
+    },
+    {
+      "name": "lyrics not available",
+      "value": {
+        "type": "lyrics",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": null,
+        "plain": null,
+        "source": null
+      }
     }
   ],
   "invalid": [
@@ -3364,6 +3413,45 @@
         "id": "c11",
         "mime": "image/jpeg",
         "url": "https://i.ytimg.com/vi/x/hq.jpg"
+      }
+    },
+    {
+      "name": "lyrics empty lines array",
+      "value": {
+        "type": "lyrics",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": [],
+        "plain": null,
+        "source": null
+      }
+    },
+    {
+      "name": "lyrics empty plain string",
+      "value": {
+        "type": "lyrics",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": null,
+        "plain": "",
+        "source": null
+      }
+    },
+    {
+      "name": "lyrics negative startSeconds",
+      "value": {
+        "type": "lyrics",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": [
+          {
+            "startSeconds": -1,
+            "endSeconds": null,
+            "text": "hello"
+          }
+        ],
+        "plain": null,
+        "source": null
       }
     }
   ]

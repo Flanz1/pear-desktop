@@ -2,25 +2,24 @@ package dev.pear.remote.app.ui
 
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -72,7 +71,14 @@ import kotlinx.coroutines.delay
  * The full player. As Now Playing (opened from the mini player) it has a
  * back arrow; with a desktop that has no catalog it is the main screen, as
  * in 1.0, with a short note that updating Pear Desktop adds browsing.
+ *
+ * The layout never scrolls: the album art scales to whatever space remains
+ * after track info, transport controls and the volume slider are measured,
+ * so volume is always reachable on screen regardless of device height.
  */
+// Suppress Compose 1.8 / AGP 8.10 false positive (b/404183712) where
+// BoxWithConstraintsDetector misses K2 property getter references.
+@Suppress("UnusedBoxWithConstraintsScope")
 @Composable
 fun RemoteScreen(
     vm: RemoteViewModel,
@@ -84,8 +90,8 @@ fun RemoteScreen(
     val snap by vm.player.collectAsState()
 
     Column(
-        modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) {
@@ -100,6 +106,12 @@ fun RemoteScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            IconButton(
+                onClick = { vm.open(Screen.Lyrics) },
+                enabled = snap?.state?.track != null,
+            ) {
+                Icon(Icons.Filled.Lyrics, contentDescription = stringResource(R.string.remote_lyrics))
+            }
             IconButton(onClick = { vm.open(Screen.Queue) }, enabled = snap != null) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, contentDescription = stringResource(R.string.remote_queue))
             }
@@ -117,30 +129,102 @@ fun RemoteScreen(
             )
         }
 
-        val s = snap
-        if (s == null) return@Column
+        val s = snap ?: return@Column
         val track = s.state.track
         if (track == null) {
-            Text(stringResource(R.string.remote_nothing_playing), style = MaterialTheme.typography.bodyLarge)
-        } else {
-            // From Track.thumb via catalog.thumb (1.1); the placeholder otherwise.
-            Cover(
-                track.thumb,
-                Modifier.fillMaxWidth().widthIn(max = 480.dp).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-                    .align(Alignment.CenterHorizontally),
-            )
-            Text(track.title, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(track.artist, track.album).joinToString(" · "),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            SeekBar(s, vm)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.remote_nothing_playing), style = MaterialTheme.typography.bodyLarge)
+            }
+            Controls(s, vm)
+            VolumeRow(s, vm)
+            return@Column
         }
-        Controls(s, vm)
-        VolumeRow(s, vm)
+
+        val subtitle = listOfNotNull(track.artist.takeIf { it.isNotBlank() }, track.album?.takeIf { it.isNotBlank() })
+            .joinToString(" · ")
+
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val availWidth = this.maxWidth
+            val availHeight = this.maxHeight
+            val landscape = availWidth > availHeight && availHeight < 440.dp
+            if (landscape) {
+                Row(
+                    Modifier.fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val artSize = minOf(availHeight, availWidth * 0.4f, 320.dp)
+                    if (artSize >= 48.dp) {
+                        Cover(
+                            track.thumb,
+                            Modifier.size(artSize).clip(RoundedCornerShape(12.dp)),
+                        )
+                    }
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            track.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (subtitle.isNotEmpty()) {
+                            Text(
+                                subtitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        SeekBar(s, vm)
+                        Controls(s, vm, compact = availHeight < 300.dp)
+                        VolumeRow(s, vm)
+                    }
+                }
+            } else {
+                val compactHeight = availHeight < 580.dp
+                Column(
+                    Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(if (compactHeight) 4.dp else 8.dp),
+                ) {
+                    // Scales down dynamically to whatever vertical space remains so
+                    // controls and volume always fit on screen without scrolling.
+                    BoxWithConstraints(
+                        Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        val artSize = minOf(this.maxWidth, this.maxHeight, 400.dp)
+                        if (artSize >= 48.dp) {
+                            Cover(
+                                track.thumb,
+                                Modifier.size(artSize).clip(RoundedCornerShape(12.dp)),
+                            )
+                        }
+                    }
+                    Text(
+                        track.title,
+                        style = if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                        maxLines = if (compactHeight) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (subtitle.isNotEmpty()) {
+                        Text(
+                            subtitle,
+                            style = if (compactHeight) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    SeekBar(s, vm)
+                    Controls(s, vm)
+                    VolumeRow(s, vm)
+                }
+            }
+        }
     }
 }
 
@@ -231,7 +315,7 @@ fun formatTime(seconds: Double): String {
     return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
 
-/** Play/pause, skip, shuffle, repeat and like. Also used on the queue screen. */
+/** Play/pause, skip, shuffle, repeat and like. Also used on the queue and lyrics screens. */
 @Composable
 fun Controls(s: PlayerSnapshot, vm: RemoteViewModel, compact: Boolean = false) {
     val st = s.state

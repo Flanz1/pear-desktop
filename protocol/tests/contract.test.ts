@@ -209,16 +209,16 @@ describe('catalog (1.1)', () => {
     assert.ok(QueueItemSchema.safeParse(item).success);
     assert.ok(QueueItemSchema.safeParse({ ...item, thumb: ref }).success);
   });
-  it('every catalog command has a requirement, every requirement a command', () => {
-    const catalogTypes = ClientCommandSchema.options
+  it('every gated command has a requirement, every requirement a command', () => {
+    const gatedTypes = ClientCommandSchema.options
       .map((o) => o.shape.type.value as string)
-      .filter((t) => t.startsWith('catalog.'));
+      .filter((t) => t.startsWith('catalog.') || t.startsWith('lyrics.'));
     assert.deepEqual(
-      [...catalogTypes].sort(),
+      [...gatedTypes].sort(),
       Object.keys(COMMAND_REQUIREMENTS).sort(),
     );
   });
-  it('gates catalog commands by negotiated minor and capability', () => {
+  it('gates catalog and lyrics commands by negotiated minor and capability', () => {
     const all = Object.values(CAPABILITIES);
     assert.equal(
       isCommandAvailable('catalog.browse', { major: 1, minor: 0 }, all),
@@ -237,6 +237,21 @@ describe('catalog (1.1)', () => {
         CAPABILITIES.catalogBrowse,
       ]),
       false,
+    );
+    // 1.2 lyrics gating.
+    assert.equal(
+      isCommandAvailable('lyrics.get', { major: 1, minor: 1 }, all),
+      false,
+    );
+    assert.equal(
+      isCommandAvailable('lyrics.get', { major: 1, minor: 2 }, []),
+      false,
+    );
+    assert.equal(
+      isCommandAvailable('lyrics.get', { major: 1, minor: 2 }, [
+        CAPABILITIES.lyrics,
+      ]),
+      true,
     );
     // 1.0 commands are always available.
     assert.equal(

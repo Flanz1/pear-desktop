@@ -21,6 +21,7 @@ import {
 } from '../backend/server.ts';
 
 import type { CatalogHandler } from '../backend/catalog.ts';
+import type { LyricsHandler } from '../backend/lyrics.ts';
 
 export const plainProtector = {
   available: () => false,
@@ -109,7 +110,7 @@ export interface Harness {
 }
 
 export const startHarness = async (
-  opts: { catalog?: CatalogHandler } = {},
+  opts: { catalog?: CatalogHandler; lyrics?: LyricsHandler } = {},
 ): Promise<Harness> => {
   const identity = await testIdentity();
   const devices = new DeviceStore([], () => {});
@@ -134,6 +135,7 @@ export const startHarness = async (
     pairing,
     player,
     catalog: opts.catalog,
+    lyrics: opts.lyrics,
     allowLoopbackForTests: true,
   });
   await server.start();
@@ -236,6 +238,7 @@ export class TestClient {
 export const client = { name: 'pear-remote-android', version: '1.0.0' };
 export const v1 = { major: 1, minor: 0 };
 export const v11 = { major: 1, minor: 1 };
+export const v12 = { major: 1, minor: 2 };
 
 export const pairWithSecret = async (h: Harness) => {
   const { secret } = h.pairing.open();

@@ -1,12 +1,14 @@
 package dev.pear.remote.app.ui
 
 import android.app.Application
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.pear.remote.app.PearRemoteApp
+import dev.pear.remote.app.R
 import dev.pear.remote.client.CommandResult
 import dev.pear.remote.client.ConnectionStatus
 import dev.pear.remote.client.DesktopCredentials
@@ -15,10 +17,14 @@ import dev.pear.remote.client.Failure
 import dev.pear.remote.client.PairingOutcome
 import dev.pear.remote.client.ProbeOutcome
 import dev.pear.remote.client.RemoteSession
+import dev.pear.remote.client.Reply
+import dev.pear.remote.protocol.Capabilities
+import dev.pear.remote.protocol.ErrorCode
 import dev.pear.remote.protocol.LanAddress
 import dev.pear.remote.protocol.Limits
 import dev.pear.remote.protocol.PairingPayload
 import dev.pear.remote.protocol.PairingUri
+import dev.pear.remote.protocol.ServerMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +43,15 @@ sealed interface Screen {
     /** Full player controls (seek, like, shuffle, repeat, volume), opened from the mini player. */
     data object NowPlaying : Screen
     data object Queue : Screen
+    data object Lyrics : Screen
+}
+
+sealed interface LyricsState {
+    data object Idle : LyricsState
+    data class Loading(val videoId: String) : LyricsState
+    data object NotSupported : LyricsState
+    data class Loaded(val lyrics: ServerMessage.Lyrics) : LyricsState
+    data class Error(val videoId: String, @StringRes val messageRes: Int) : LyricsState
 }
 
 /** Steps of the pairing flow (SPEC 6.3). */
@@ -79,17 +94,62 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     var pairStep by mutableStateOf<PairStep>(PairStep.Choose)
         private set
 
+    var lyricsSupported by mutableStateOf(false)
+        private set
+
+    var lyricsSupportKnown by mutableStateOf(false)
+        private set
+
+    var lyricsState by mutableStateOf<LyricsState>(LyricsState.Idle)
+        private set
+
     private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     /** One-off messages (string resources) for a snackbar. */
     val messages: SharedFlow<Int> = _messages
 
     private var pairJob: Job? = null
+    private var lyricsJob: Job? = null
+    private var lyricsDesktopId: String? = null
+    private val lyricsCache = object : LinkedHashMap<String, ServerMessage.Lyrics>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ServerMessage.Lyrics>?) = size > 30
+    }
     private var releaseDiscovery: (() -> Unit)? = null
 
     init {
         viewModelScope.launch {
             // Credentials change on pair, revoke and forget; keep the list current.
-            status.collect { refreshDesktops() }
+            status.collect { st ->
+                refreshDesktops()
+                val id = when (st) {
+                    is ConnectionStatus.Connected -> st.desktop.instanceId
+                    is ConnectionStatus.Connecting -> st.desktop.instanceId
+                    is ConnectionStatus.Retrying -> st.desktop.instanceId
+                    is ConnectionStatus.Stopped -> st.desktop?.instanceId
+                    ConnectionStatus.Idle -> null
+                }
+                if (id != null && id != lyricsDesktopId) {
+                    lyricsDesktopId = id
+                    lyricsCache.clear()
+                    lyricsSupported = false
+                    lyricsSupportKnown = false
+                    lyricsState = LyricsState.Idle
+                }
+                if (st is ConnectionStatus.Connected) {
+                    lyricsSupported = Capabilities.isCommandAvailable(
+                        "lyrics.get",
+                        st.welcome.protocol,
+                        st.welcome.capabilities,
+                    )
+                    lyricsSupportKnown = true
+                    // If lyrics screen is open and previously errored while offline, reload.
+                    if (screen == Screen.Lyrics) {
+                        val vid = player.value?.state?.track?.videoId
+                        if (vid != null && (lyricsState is LyricsState.Error || lyricsState is LyricsState.Idle)) {
+                            loadLyrics(vid)
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -100,11 +160,13 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     // ---------- navigation ----------
 
     private var queueReturn: Screen = Screen.Remote
+    private var lyricsReturn: Screen = Screen.Remote
 
     fun open(s: Screen) {
         if (s == Screen.Pair) startPairing()
         if (screen == Screen.Pair && s != Screen.Pair) stopPairing()
         if (s == Screen.Queue && screen != Screen.Queue) queueReturn = screen
+        if (s == Screen.Lyrics && screen != Screen.Lyrics) lyricsReturn = screen
         controller.queueVisible = s == Screen.Queue
         screen = s
     }
@@ -112,6 +174,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     /** Returns false when the system should handle Back (leave the app). */
     fun back(): Boolean = when (screen) {
         Screen.Queue -> { open(queueReturn); true }
+        Screen.Lyrics -> { open(lyricsReturn); true }
         Screen.NowPlaying -> { open(Screen.Remote); true }
         Screen.Pair -> {
             if (pairStep !is PairStep.Choose && pairStep !is PairStep.Waiting) {
@@ -143,6 +206,47 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun retry() = policy.reconnect()
 
+    // ---------- lyrics ----------
+
+    fun loadLyrics(videoId: String, force: Boolean = false) {
+        if (lyricsSupportKnown && !lyricsSupported) {
+            lyricsState = LyricsState.NotSupported
+            return
+        }
+        if (!force) {
+            lyricsCache[videoId]?.let {
+                lyricsState = LyricsState.Loaded(it)
+                return
+            }
+        }
+        val cur = lyricsState
+        if (!force && cur is LyricsState.Loading && cur.videoId == videoId) return
+
+        lyricsJob?.cancel()
+        lyricsState = LyricsState.Loading(videoId)
+        lyricsJob = viewModelScope.launch {
+            val s = controller.session
+            if (s == null) {
+                lyricsState = LyricsState.Error(videoId, R.string.page_offline)
+                return@launch
+            }
+            lyricsState = when (val r = s.lyrics(videoId)) {
+                is Reply.Ok -> {
+                    lyricsCache[videoId] = r.value
+                    LyricsState.Loaded(r.value)
+                }
+                Reply.NotAvailable -> LyricsState.NotSupported
+                Reply.NotDelivered -> LyricsState.Error(videoId, R.string.page_offline)
+                is Reply.Rejected -> when (r.code) {
+                    ErrorCode.NOT_READY -> LyricsState.Error(videoId, R.string.page_not_ready)
+                    ErrorCode.RATE_LIMITED -> LyricsState.Error(videoId, R.string.page_rate_limited)
+                    ErrorCode.UNAVAILABLE -> LyricsState.Error(videoId, R.string.lyrics_failed)
+                    else -> LyricsState.Error(videoId, R.string.lyrics_failed)
+                }
+            }
+        }
+    }
+
     // ---------- commands ----------
 
     fun command(block: suspend RemoteSession.() -> CommandResult) {
@@ -150,12 +254,12 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             when (val r = s.block()) {
                 CommandResult.Ok -> Unit
-                CommandResult.NotAvailable -> _messages.tryEmit(dev.pear.remote.app.R.string.browse_update_desktop)
-                CommandResult.NotDelivered -> _messages.tryEmit(dev.pear.remote.app.R.string.command_failed)
+                CommandResult.NotAvailable -> _messages.tryEmit(R.string.browse_update_desktop)
+                CommandResult.NotDelivered -> _messages.tryEmit(R.string.command_failed)
                 is CommandResult.Rejected -> when (r.code) {
-                    dev.pear.remote.protocol.ErrorCode.NOT_READY -> _messages.tryEmit(dev.pear.remote.app.R.string.remote_not_ready)
-                    dev.pear.remote.protocol.ErrorCode.STALE_QUEUE -> _messages.tryEmit(dev.pear.remote.app.R.string.queue_changed)
-                    else -> _messages.tryEmit(dev.pear.remote.app.R.string.command_failed)
+                    ErrorCode.NOT_READY -> _messages.tryEmit(R.string.remote_not_ready)
+                    ErrorCode.STALE_QUEUE -> _messages.tryEmit(R.string.queue_changed)
+                    else -> _messages.tryEmit(R.string.command_failed)
                 }
             }
         }

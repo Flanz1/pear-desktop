@@ -16,6 +16,8 @@ import {
   type KeyProtector,
   type TlsIdentity,
 } from './identity.ts';
+import { lrclibFetch, LyricsBridge } from './lyrics-bridge.ts';
+import { LyricsService } from './lyrics.ts';
 import { MdnsAdvertiser } from './mdns.ts';
 import { pickBindAddress } from './network.ts';
 import { confirmPairingDialog, PairingWindow } from './pairing-window.ts';
@@ -65,6 +67,7 @@ class PhoneRemoteService {
   private server: RemoteServer | null = null;
   private player: PlayerBridge | null = null;
   private catalogBridge: CatalogBridge | null = null;
+  private lyricsBridge: LyricsBridge | null = null;
   private readonly thumbnails = new ThumbnailFetcher({
     fetch: thumbFetch,
     encode: encodeThumb,
@@ -238,6 +241,12 @@ class PhoneRemoteService {
         page: this.catalogBridge,
         thumbs: this.thumbnails,
       });
+      this.lyricsBridge = new LyricsBridge(win);
+      this.lyricsBridge.start();
+      const lyrics = new LyricsService({
+        page: this.lyricsBridge,
+        lrclibFetch,
+      });
       this.pairing = new PairingController((req, signal) =>
         confirmPairingDialog(win, req, signal),
       );
@@ -263,6 +272,7 @@ class PhoneRemoteService {
         pairing: this.pairing,
         player: this.player,
         catalog,
+        lyrics,
         onDevicesChanged: () => this.emit(),
         logger: log,
       });
@@ -303,6 +313,8 @@ class PhoneRemoteService {
     this.player = null;
     this.catalogBridge?.stop();
     this.catalogBridge = null;
+    this.lyricsBridge?.stop();
+    this.lyricsBridge = null;
     this.pairing = null;
     this.status = { kind: 'stopped' };
     this.emit();

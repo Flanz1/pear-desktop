@@ -170,6 +170,29 @@ export const CatalogThumbSchema = z.strictObject({
     .max(Math.ceil(LIMITS.thumbMaxBytes / 3) * 4),
 });
 
+// ---- Lyrics (1.2) ----
+
+export const LyricsLineSchema = z.strictObject({
+  /** Line start time in seconds from the start of the track. */
+  startSeconds: SecondsSchema,
+  /** Line end time in seconds, or null if unknown. */
+  endSeconds: SecondsSchema.nullable(),
+  /** Line text; empty string marks an instrumental break / pause. */
+  text: TextSchema,
+});
+
+export const LyricsSchema = z.strictObject({
+  type: z.literal('lyrics'),
+  id: RequestIdSchema,
+  videoId: VideoIdSchema,
+  /** Synced lines ordered by startSeconds, or null when unavailable. */
+  lines: z.array(LyricsLineSchema).min(1).max(LIMITS.lyricsMaxLines).nullable(),
+  /** Plain unsynced lyrics, or null when unavailable (or when synced lines are sent). */
+  plain: z.string().min(1).max(LIMITS.lyricsPlainMax).nullable(),
+  /** Optional provider / attribution label (e.g. "LRCLib", "Source: LyricFind"). */
+  source: TextSchema.nullable(),
+});
+
 export const WelcomeSchema = z.strictObject({
   type: z.literal('welcome'),
   /** The negotiated version. Clients must not send anything newer. */
@@ -252,6 +275,8 @@ export const ServerMessageSchema = z.discriminatedUnion('type', [
   CatalogPageSchema,
   CatalogSuggestionsSchema,
   CatalogThumbSchema,
+  // 1.2, only ever sent in answer to lyrics.get.
+  LyricsSchema,
 ]);
 
 export type Welcome = z.infer<typeof WelcomeSchema>;
@@ -262,3 +287,5 @@ export type ServerMessageType = ServerMessage['type'];
 export type CatalogItem = z.infer<typeof CatalogItemSchema>;
 export type CatalogSection = z.infer<typeof CatalogSectionSchema>;
 export type CatalogPage = z.infer<typeof CatalogPageSchema>;
+export type LyricsLine = z.infer<typeof LyricsLineSchema>;
+export type LyricsMessage = z.infer<typeof LyricsSchema>;

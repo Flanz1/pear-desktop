@@ -39,6 +39,10 @@ export const LIMITS = {
   thumbMaxBytes: 24 * 1024,
   /** Catalog (1.1): max width and height of one `catalog.thumb` image, in pixels. */
   thumbMaxPixels: 160,
+  /** Lyrics (1.2): max synced lines in one `lyrics` message. */
+  lyricsMaxLines: 1000,
+  /** Lyrics (1.2): max length of plain unsynced lyrics, in UTF-16 code units. */
+  lyricsPlainMax: 65_536,
   /** Default TCP port for the listener. */
   defaultPort: 26539,
 } as const;

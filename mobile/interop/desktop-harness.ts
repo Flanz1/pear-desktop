@@ -17,6 +17,7 @@
 import { createInterface } from 'node:readline';
 
 import { CatalogService } from '../../src/plugins/phone-remote/backend/catalog.ts';
+import { LyricsService } from '../../src/plugins/phone-remote/backend/lyrics.ts';
 import { isAllowedThumbUrl } from '../../src/plugins/phone-remote/backend/thumbnails.ts';
 import { startHarness } from '../../src/plugins/phone-remote/tests/helpers.ts';
 
@@ -89,8 +90,30 @@ const fakeCatalog = () =>
     },
   });
 
+const fakeLyrics = () =>
+  new LyricsService({
+    page: {
+      getLyrics(videoId) {
+        if (videoId === 'dQw4w9WgXcQ') {
+          return Promise.resolve({
+            ok: true,
+            lines: [
+              { startSeconds: 0, endSeconds: 18.5, text: '' },
+              { startSeconds: 18.5, endSeconds: 22.1, text: 'First lyric line' },
+              { startSeconds: 22.1, endSeconds: null, text: 'Second lyric line' },
+            ],
+            plain: null,
+            source: 'Synthetic',
+          });
+        }
+        return Promise.resolve({ ok: true, lines: null, plain: null, source: null });
+      },
+    },
+  });
+
+const withCatalog = process.argv.includes('--catalog');
 const h = await startHarness(
-  process.argv.includes('--catalog') ? { catalog: fakeCatalog() } : {},
+  withCatalog ? { catalog: fakeCatalog(), lyrics: fakeLyrics() } : {},
 );
 const out = (o: unknown) => process.stdout.write(JSON.stringify(o) + '\n');
 
