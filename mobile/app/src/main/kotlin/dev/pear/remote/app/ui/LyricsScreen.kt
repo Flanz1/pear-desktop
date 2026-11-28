@@ -124,7 +124,7 @@ fun LyricsScreen(vm: RemoteViewModel, modifier: Modifier = Modifier) {
                 lyricsState is LyricsState.Error && lyricsState.videoId == videoId -> {
                     CenteredMessage(
                         text = stringResource(lyricsState.messageRes),
-                        onRetry = { vm.loadLyrics(videoId, force = true) },
+                        onRetry = { vm.loadLyrics(lyricsState.videoId, force = true) },
                     )
                 }
                 loaded != null && syncedLines != null -> {

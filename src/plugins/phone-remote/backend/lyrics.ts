@@ -67,7 +67,7 @@ export const parseLrc = (raw: string): LyricsLine[] => {
   for (const rawLine of raw.split(/\r?\n/)) {
     const times: number[] = [];
     LRC_TAG_RE.lastIndex = 0;
-    let match: RegExpExecArray | null = null;
+    let match: RegExpExecArray | null;
     while ((match = LRC_TAG_RE.exec(rawLine)) !== null) {
       const minutes = Number(match[1]);
       const seconds = Number(match[2]);
@@ -176,7 +176,8 @@ const fetchJson = async (
     if (!res.ok) return null;
     const text = await res.text();
     if (text.length > MAX_RESPONSE_CHARS) return null;
-    return { status: res.status, data: JSON.parse(text) as unknown };
+    const data: unknown = JSON.parse(text);
+    return { status: res.status, data };
   } catch {
     return null;
   } finally {

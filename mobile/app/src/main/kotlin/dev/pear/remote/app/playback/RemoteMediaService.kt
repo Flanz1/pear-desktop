@@ -190,6 +190,7 @@ class RemoteMediaService : MediaSessionService() {
      * bypasses [onUpdateNotification] and drops foreground state while paused).
      * Also refuses URI loads so the service never touches the network.
      */
+    @OptIn(UnstableApi::class)
     private class InMemoryBitmapLoader(
         private val placeholder: Pair<ByteArray, Bitmap>?,
     ) : BitmapLoader {
