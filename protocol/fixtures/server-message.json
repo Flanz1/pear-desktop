@@ -837,6 +837,42 @@
         "plain": null,
         "source": null
       }
+    },
+    {
+      "name": "lyrics synced with romanization",
+      "value": {
+        "type": "lyrics",
+        "id": "c13",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": [
+          {
+            "startSeconds": 0,
+            "endSeconds": 3.5,
+            "text": "夜に駆ける",
+            "romanized": "yoru ni kakeru"
+          },
+          {
+            "startSeconds": 3.5,
+            "endSeconds": null,
+            "text": "Racing into the night"
+          }
+        ],
+        "plain": null,
+        "plainRomanized": null,
+        "source": "LRCLib"
+      }
+    },
+    {
+      "name": "lyrics plain with romanization",
+      "value": {
+        "type": "lyrics",
+        "id": "c14",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": null,
+        "plain": "夜に駆ける\nHello",
+        "plainRomanized": "yoru ni kakeru\n",
+        "source": "YouTube Music"
+      }
     }
   ],
   "invalid": [
@@ -3448,6 +3484,36 @@
             "startSeconds": -1,
             "endSeconds": null,
             "text": "hello"
+          }
+        ],
+        "plain": null,
+        "source": null
+      }
+    },
+    {
+      "name": "lyrics empty plainRomanized string",
+      "value": {
+        "type": "lyrics",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": null,
+        "plain": "夜に駆ける",
+        "plainRomanized": "",
+        "source": null
+      }
+    },
+    {
+      "name": "lyrics non-string romanized",
+      "value": {
+        "type": "lyrics",
+        "id": "c12",
+        "videoId": "dQw4w9WgXcQ",
+        "lines": [
+          {
+            "startSeconds": 0,
+            "endSeconds": null,
+            "text": "夜に駆ける",
+            "romanized": 123
           }
         ],
         "plain": null,

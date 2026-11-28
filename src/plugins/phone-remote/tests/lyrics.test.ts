@@ -7,6 +7,7 @@ import {
   startHarness,
   v11,
   v12,
+  v13,
 } from './helpers.ts';
 
 import { LyricsService, parseLrc } from '../backend/lyrics.ts';
@@ -200,22 +201,84 @@ describe('LyricsService', () => {
     assert.equal(res.plain, 'Plain YT lyrics');
     assert.equal(res.source, 'Source: Musixmatch');
   });
+
+  it('enriches non-Latin synced and plain lyrics via romanizer and omits unchanged Latin lines', async () => {
+    const svc = new LyricsService({
+      page: {
+        getLyrics(vid) {
+          if (vid === 'dQw4w9WgXcQ') {
+            return Promise.resolve({
+              ok: true,
+              lines: [
+                { startSeconds: 0, endSeconds: 3, text: '夜に駆ける' },
+                { startSeconds: 3, endSeconds: null, text: 'Hello world' },
+              ],
+              plain: null,
+              source: 'LRCLib',
+            });
+          }
+          return Promise.resolve({
+            ok: true,
+            lines: null,
+            plain: 'Привет мир\nHello\nΚαλημέρα',
+            source: 'YouTube Music',
+          });
+        },
+      },
+      romanizer: {
+        romanize(lines) {
+          return Promise.resolve(
+            lines.map((l) => (l === '夜に駆ける' ? 'yoru ni kakeru' : l)),
+          );
+        },
+      },
+    });
+
+    const jp = await svc.handle('r1', 'dQw4w9WgXcQ', null);
+    assert.ok(!('error' in jp));
+    assert.equal(jp.lines?.[0]?.romanized, 'yoru ni kakeru');
+    assert.equal(jp.lines?.[1]?.romanized, undefined);
+
+    // Without custom mappings, Cyrillic and Greek still romanize via romanize-core fallback.
+    const svcBasic = new LyricsService({
+      page: {
+        getLyrics() {
+          return Promise.resolve({
+            ok: true,
+            lines: null,
+            plain: 'Привет мир\nHello\nΚαλημέρα',
+            source: 'YouTube Music',
+          });
+        },
+      },
+    });
+    const plain = await svcBasic.handle('r2', 'oHg5SJYRHA0', null);
+    assert.ok(!('error' in plain));
+    assert.equal(plain.plainRomanized, 'Privet mir\n\nKalimera');
+  });
 });
 
-describe('lyrics (1.2) on RemoteServer', () => {
-  it('advertises lyrics only at 1.2 and gates 1.1 sessions', async () => {
+describe('lyrics (1.2 / 1.3) on RemoteServer', () => {
+  it('advertises lyrics at 1.2, lyrics.romanize at 1.3, and strips romanized fields for 1.2 clients', async () => {
     const lyrics = new LyricsService({
       page: {
         getLyrics() {
           return Promise.resolve({
             ok: true,
             lines: [
-              { startSeconds: 1.5, endSeconds: 4.0, text: 'First line' },
+              { startSeconds: 1.5, endSeconds: 4.0, text: '夜に駆ける' },
               { startSeconds: 4.0, endSeconds: null, text: 'Second line' },
             ],
             plain: null,
             source: 'LRCLib',
           });
+        },
+      },
+      romanizer: {
+        romanize(lines) {
+          return Promise.resolve(
+            lines.map((l) => (l === '夜に駆ける' ? 'yoru ni kakeru' : l)),
+          );
         },
       },
     });
@@ -228,23 +291,39 @@ describe('lyrics (1.2) on RemoteServer', () => {
       const w11 = await c11.waitFor('welcome');
       assert.deepEqual(w11.protocol, v11);
       assert.ok(!w11.capabilities.includes('lyrics'));
+      assert.ok(!w11.capabilities.includes('lyrics.romanize'));
       c11.send({ type: 'lyrics.get', id: 'l0', videoId: 'dQw4w9WgXcQ' });
       const err11 = await c11.waitFor('error', (m) => m.id === 'l0');
       assert.equal(err11.code, 'unknown_type');
       c11.ws.close();
 
-      // 1.2 client receives `lyrics` capability and gets lyrics response.
+      // 1.2 client receives `lyrics` (not `lyrics.romanize`) and has romanized fields stripped.
       const c12 = await connectHello(h, result.deviceId, result.token, v12);
       const w12 = await c12.waitFor('welcome');
       assert.deepEqual(w12.protocol, v12);
       assert.ok(w12.capabilities.includes('lyrics'));
+      assert.ok(!w12.capabilities.includes('lyrics.romanize'));
       c12.send({ type: 'lyrics.get', id: 'l1', videoId: 'dQw4w9WgXcQ' });
-      const msg = await c12.waitFor('lyrics', (m) => m.id === 'l1');
-      assert.equal(msg.videoId, 'dQw4w9WgXcQ');
-      assert.equal(msg.lines?.length, 2);
-      assert.equal(msg.source, 'LRCLib');
+      const msg12 = await c12.waitFor('lyrics', (m) => m.id === 'l1');
+      assert.equal(msg12.videoId, 'dQw4w9WgXcQ');
+      assert.equal(msg12.lines?.length, 2);
+      assert.equal(msg12.lines?.[0]?.romanized, undefined);
+      assert.equal(msg12.source, 'LRCLib');
       assert.deepEqual(c12.invalid, []);
       c12.ws.close();
+
+      // 1.3 client receives `lyrics.romanize` and gets romanized lines.
+      const c13 = await connectHello(h, result.deviceId, result.token, v13);
+      const w13 = await c13.waitFor('welcome');
+      assert.deepEqual(w13.protocol, v13);
+      assert.ok(w13.capabilities.includes('lyrics'));
+      assert.ok(w13.capabilities.includes('lyrics.romanize'));
+      c13.send({ type: 'lyrics.get', id: 'l2', videoId: 'dQw4w9WgXcQ' });
+      const msg13 = await c13.waitFor('lyrics', (m) => m.id === 'l2');
+      assert.equal(msg13.lines?.[0]?.romanized, 'yoru ni kakeru');
+      assert.equal(msg13.lines?.[1]?.romanized, undefined);
+      assert.deepEqual(c13.invalid, []);
+      c13.ws.close();
     } finally {
       await h.stop();
     }

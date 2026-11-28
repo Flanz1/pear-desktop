@@ -15,6 +15,7 @@ import {
   runLyricsRequest,
 } from './catalog-page';
 import { CHANNELS } from './channels';
+import { romanizeLines } from './romanize';
 
 import type { CatalogRequest } from './catalog-types';
 import type { PhoneRemoteConfig } from './config';
@@ -234,6 +235,23 @@ export const renderer = createRenderer<
           );
       },
     );
+    ctx.ipc.on(
+      CHANNELS.romanizeRequest,
+      (requestId: unknown, lines: unknown) => {
+        if (
+          typeof requestId !== 'string' ||
+          !Array.isArray(lines) ||
+          !lines.every((item): item is string => typeof item === 'string')
+        ) {
+          return;
+        }
+        romanizeLines(lines)
+          .then((reply) =>
+            ctx.ipc.send(CHANNELS.romanizeReply, requestId, reply),
+          )
+          .catch(() => ctx.ipc.send(CHANNELS.romanizeReply, requestId, null));
+      },
+    );
     ctx.ipc.on(CHANNELS.setVolume, (volume: unknown) => {
       const api = bridge.api;
       if (!api || typeof volume !== 'number' || !Number.isFinite(volume)) {
@@ -277,6 +295,7 @@ export const renderer = createRenderer<
       CHANNELS.setVolume,
       CHANNELS.catalogRequest,
       CHANNELS.lyricsRequest,
+      CHANNELS.romanizeRequest,
     ]) {
       ctx.ipc.removeAllListeners(ch);
     }

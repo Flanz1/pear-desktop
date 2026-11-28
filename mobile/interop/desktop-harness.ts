@@ -99,7 +99,7 @@ const fakeLyrics = () =>
             ok: true,
             lines: [
               { startSeconds: 0, endSeconds: 18.5, text: '' },
-              { startSeconds: 18.5, endSeconds: 22.1, text: 'First lyric line' },
+              { startSeconds: 18.5, endSeconds: 22.1, text: '夜に駆ける' },
               { startSeconds: 22.1, endSeconds: null, text: 'Second lyric line' },
             ],
             plain: null,
@@ -107,6 +107,13 @@ const fakeLyrics = () =>
           });
         }
         return Promise.resolve({ ok: true, lines: null, plain: null, source: null });
+      },
+    },
+    romanizer: {
+      romanize(lines) {
+        return Promise.resolve(
+          lines.map((l) => (l === '夜に駆ける' ? 'yoru ni kakeru' : l)),
+        );
       },
     },
   });

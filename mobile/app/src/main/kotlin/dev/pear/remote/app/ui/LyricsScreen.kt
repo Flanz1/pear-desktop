@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,10 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -56,10 +60,10 @@ import dev.pear.remote.protocol.ServerMessage
 import kotlinx.coroutines.delay
 
 /**
- * Synced or plain lyrics for the currently playing track (protocol 1.2).
- * Synced lines highlight in real time using local position interpolation
- * (no network ticks) and support tapping any line to seek. Playback and
- * volume controls stay pinned at the bottom.
+ * Synced or plain lyrics for the currently playing track (protocol 1.2,
+ * romanization 1.3). Synced lines highlight in real time using local position
+ * interpolation (no network ticks) and support tapping any line to seek.
+ * Playback and volume controls stay pinned at the bottom.
  */
 @Composable
 fun LyricsScreen(vm: RemoteViewModel, modifier: Modifier = Modifier) {
@@ -75,6 +79,8 @@ fun LyricsScreen(vm: RemoteViewModel, modifier: Modifier = Modifier) {
     var autoFollow by remember(videoId) { mutableStateOf(true) }
     val loaded = (lyricsState as? LyricsState.Loaded)?.lyrics?.takeIf { it.videoId == videoId }
     val hasSynced = loaded?.lines != null
+    val hasRomanization = loaded?.lines?.any { !it.romanized.isNullOrBlank() } == true ||
+        !loaded?.plainRomanized.isNullOrBlank()
 
     Column(modifier.fillMaxSize()) {
         Row(
@@ -98,6 +104,24 @@ fun LyricsScreen(vm: RemoteViewModel, modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (hasRomanization) {
+                IconToggleButton(
+                    checked = vm.showRomanization,
+                    onCheckedChange = { vm.toggleRomanization() },
+                ) {
+                    Icon(
+                        Icons.Filled.Translate,
+                        contentDescription = stringResource(
+                            if (vm.showRomanization) R.string.lyrics_romanize_on else R.string.lyrics_romanize_off,
+                        ),
+                        tint = if (vm.showRomanization) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
             }
@@ -134,6 +158,7 @@ fun LyricsScreen(vm: RemoteViewModel, modifier: Modifier = Modifier) {
                             lyrics = loaded,
                             snap = currentSnap,
                             autoFollow = autoFollow,
+                            showRomanization = vm.showRomanization,
                             onUserScroll = { autoFollow = false },
                             onSeek = { sec ->
                                 autoFollow = true
@@ -142,7 +167,12 @@ fun LyricsScreen(vm: RemoteViewModel, modifier: Modifier = Modifier) {
                         )
                     }
                     loaded != null && plainText != null -> {
-                        PlainLyricsView(plainText, loaded.source)
+                        PlainLyricsView(
+                            text = plainText,
+                            plainRomanized = loaded.plainRomanized,
+                            showRomanization = vm.showRomanization,
+                            source = loaded.source,
+                        )
                     }
                     loaded != null -> CenteredMessage(stringResource(R.string.lyrics_empty))
                 }
@@ -166,6 +196,7 @@ private fun SyncedLyricsView(
     lyrics: ServerMessage.Lyrics,
     snap: PlayerSnapshot,
     autoFollow: Boolean,
+    showRomanization: Boolean,
     onUserScroll: () -> Unit,
     onSeek: (Double) -> Unit,
 ) {
@@ -207,25 +238,45 @@ private fun SyncedLyricsView(
             val isActive = index == activeIndex
             val isPast = activeIndex >= 0 && index < activeIndex
             val displayText = line.text.ifBlank { "•••" }
+            val romanized = if (showRomanization) line.romanized?.takeIf { it.isNotBlank() } else null
             val seekLabel = stringResource(R.string.lyrics_seek_line, formatTime(line.startSeconds))
-            Text(
-                text = displayText,
-                style = if (isActive) {
-                    MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 32.sp)
-                } else {
-                    MaterialTheme.typography.titleMedium.copy(lineHeight = 26.sp)
-                },
-                color = when {
-                    isActive -> MaterialTheme.colorScheme.primary
-                    isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-                    else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
-                },
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(8.dp))
                     .clickable(onClickLabel = seekLabel, role = Role.Button) { onSeek(line.startSeconds) }
                     .padding(horizontal = 4.dp, vertical = 6.dp),
-            )
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = displayText,
+                    style = if (isActive) {
+                        MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold, lineHeight = 32.sp)
+                    } else {
+                        MaterialTheme.typography.titleMedium.copy(lineHeight = 26.sp)
+                    },
+                    color = when {
+                        isActive -> MaterialTheme.colorScheme.primary
+                        isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                        else -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f)
+                    },
+                )
+                if (romanized != null) {
+                    Text(
+                        text = romanized,
+                        style = if (isActive) {
+                            MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium, lineHeight = 22.sp)
+                        } else {
+                            MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp)
+                        },
+                        color = when {
+                            isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                            isPast -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                        },
+                    )
+                }
+            }
         }
         lyrics.source?.let { src ->
             item(key = "source") {
@@ -241,23 +292,58 @@ private fun SyncedLyricsView(
 }
 
 @Composable
-private fun PlainLyricsView(text: String, source: String?) {
+private fun PlainLyricsView(
+    text: String,
+    plainRomanized: String?,
+    showRomanization: Boolean,
+    source: String?,
+) {
+    val romLines = if (showRomanization && !plainRomanized.isNullOrBlank()) {
+        plainRomanized.split('\n')
+    } else {
+        null
+    }
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(if (romLines != null) 8.dp else 20.dp),
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
-        )
+        if (romLines == null) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 28.sp),
+            )
+        } else {
+            val origLines = text.split('\n')
+            origLines.forEachIndexed { idx, line ->
+                if (line.isBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                } else {
+                    val rom = romLines.getOrNull(idx)?.takeIf { it.isNotBlank() }
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp),
+                        )
+                        if (rom != null) {
+                            Text(
+                                text = rom,
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
         source?.let { src ->
             Text(
                 text = src,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = if (romLines != null) Modifier.padding(top = 12.dp) else Modifier,
             )
         }
     }

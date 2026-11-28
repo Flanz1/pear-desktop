@@ -1,6 +1,6 @@
 {
   "$id": "https://github.com/Flanz1/pear-desktop/protocol/schema/server-message.schema.json",
-  "title": "Message from the desktop (protocol 1.2)",
+  "title": "Message from the desktop (protocol 1.3)",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "oneOf": [
     {
@@ -1124,6 +1124,10 @@
                   "text": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "romanized": {
+                    "type": "string",
+                    "maxLength": 500
                   }
                 },
                 "required": [
@@ -1140,6 +1144,18 @@
           ]
         },
         "plain": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 65536
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plainRomanized": {
           "anyOf": [
             {
               "type": "string",

@@ -10,4 +10,6 @@ export const CHANNELS = {
   catalogReply: 'phone-remote:catalog-reply',
   lyricsRequest: 'phone-remote:lyrics-request',
   lyricsReply: 'phone-remote:lyrics-reply',
+  romanizeRequest: 'phone-remote:romanize-request',
+  romanizeReply: 'phone-remote:romanize-reply',
 } as const;

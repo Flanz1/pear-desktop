@@ -55,7 +55,7 @@ data class ProtocolVersion(val major: Int, val minor: Int) {
 
     companion object {
         /** The version this app implements. */
-        val CURRENT = ProtocolVersion(1, 2)
+        val CURRENT = ProtocolVersion(1, 3)
     }
 }
 

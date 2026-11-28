@@ -170,7 +170,7 @@ export const CatalogThumbSchema = z.strictObject({
     .max(Math.ceil(LIMITS.thumbMaxBytes / 3) * 4),
 });
 
-// ---- Lyrics (1.2) ----
+// ---- Lyrics (1.2, romanization 1.3) ----
 
 export const LyricsLineSchema = z.strictObject({
   /** Line start time in seconds from the start of the track. */
@@ -179,6 +179,8 @@ export const LyricsLineSchema = z.strictObject({
   endSeconds: SecondsSchema.nullable(),
   /** Line text; empty string marks an instrumental break / pause. */
   text: TextSchema,
+  /** 1.3: romanized pronunciation for non-Latin scripts; omitted when unchanged or in <1.3 sessions. */
+  romanized: TextSchema.optional(),
 });
 
 export const LyricsSchema = z.strictObject({
@@ -189,6 +191,13 @@ export const LyricsSchema = z.strictObject({
   lines: z.array(LyricsLineSchema).min(1).max(LIMITS.lyricsMaxLines).nullable(),
   /** Plain unsynced lyrics, or null when unavailable (or when synced lines are sent). */
   plain: z.string().min(1).max(LIMITS.lyricsPlainMax).nullable(),
+  /** 1.3: line-aligned romanized plain lyrics; null/omitted when absent/unchanged or in <1.3 sessions. */
+  plainRomanized: z
+    .string()
+    .min(1)
+    .max(LIMITS.lyricsPlainMax)
+    .nullable()
+    .optional(),
   /** Optional provider / attribution label (e.g. "LRCLib", "Source: LyricFind"). */
   source: TextSchema.nullable(),
 });

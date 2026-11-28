@@ -21,6 +21,7 @@ import {
   type ClientCommand,
   type ErrorCode,
   type Hello,
+  type LyricsMessage,
   type PairRequest,
   type PlayerState,
   type ProtocolVersion,
@@ -84,6 +85,22 @@ const appVersion = (v: string) =>
 
 const isLoopback = (a: string) =>
   a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+
+/** Strips 1.3 romanization fields so 1.2 clients never receive unknown keys. */
+const stripLyricsRomanize = (msg: LyricsMessage): LyricsMessage => ({
+  type: 'lyrics',
+  id: msg.id,
+  videoId: msg.videoId,
+  lines: msg.lines
+    ? msg.lines.map(({ startSeconds, endSeconds, text }) => ({
+        startSeconds,
+        endSeconds,
+        text,
+      }))
+    : null,
+  plain: msg.plain,
+  source: msg.source,
+});
 
 interface Conn {
   ws: WebSocket;
@@ -499,8 +516,14 @@ export class RemoteServer {
         }));
       if ('error' in answer) {
         this.sendError(conn, cmd.id, answer.error, answer.message);
-      } else if (!this.send(conn, answer)) {
-        this.sendError(conn, cmd.id, 'internal', 'Answer could not be sent');
+      } else {
+        const withRomanize =
+          (conn.protocol?.minor ?? 0) >= 3 &&
+          conn.capabilities.includes(CAPABILITIES.lyricsRomanize);
+        const wireAnswer = withRomanize ? answer : stripLyricsRomanize(answer);
+        if (!this.send(conn, wireAnswer)) {
+          this.sendError(conn, cmd.id, 'internal', 'Answer could not be sent');
+        }
       }
       return;
     }
@@ -560,6 +583,9 @@ export class RemoteServer {
     }
     if (this.opts.lyrics && version.minor >= 2) {
       caps.push(CAPABILITIES.lyrics);
+    }
+    if (this.opts.lyrics && version.minor >= 3) {
+      caps.push(CAPABILITIES.lyricsRomanize);
     }
     return caps;
   }

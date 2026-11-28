@@ -7,7 +7,7 @@
  * does not understand.
  */
 
-export const PROTOCOL_VERSION = { major: 1, minor: 2 } as const;
+export const PROTOCOL_VERSION = { major: 1, minor: 3 } as const;
 
 export interface ProtocolVersion {
   major: number;
@@ -20,7 +20,7 @@ export interface ProtocolVersion {
  * after bumping PROTOCOL_VERSION.major.
  */
 export const DESKTOP_SUPPORTED: Readonly<Record<number, number>> = {
-  1: 2,
+  1: 3,
 };
 
 export type NegotiationResult =
@@ -72,6 +72,8 @@ export const CAPABILITIES = {
   catalogThumbnails: 'catalog.thumbnails',
   /** 1.2: lyrics.get. */
   lyrics: 'lyrics',
+  /** 1.3: romanized pronunciation fields on lyrics responses. Never advertised without lyrics. */
+  lyricsRomanize: 'lyrics.romanize',
 } as const;
 
 export type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];

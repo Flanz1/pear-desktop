@@ -13,8 +13,19 @@ import {
   type Track,
 } from '../../../../protocol/src/index.ts';
 
+import {
+  canonicalizeRomanized,
+  hasRomanizableScript,
+  isMeaningfullyDifferent,
+  romanizeBasicScripts,
+} from './romanize-core.ts';
+
 export interface LyricsPagePort {
   getLyrics(videoId: string): Promise<unknown>;
+}
+
+export interface LyricsRomanizer {
+  romanize(lines: readonly string[]): Promise<string[] | null>;
 }
 
 export interface LyricsFetchInit {
@@ -45,6 +56,7 @@ export interface LyricsHandler {
 interface ResolvedLyrics {
   lines: LyricsLine[] | null;
   plain: string | null;
+  plainRomanized?: string | null;
   source: string | null;
 }
 
@@ -204,12 +216,14 @@ const extractLrcLibRecord = (rec: unknown): ResolvedLyrics | null => {
 export interface LyricsServiceOptions {
   page?: LyricsPagePort;
   lrclibFetch?: LyricsFetch;
+  romanizer?: LyricsRomanizer;
   maxCacheEntries?: number;
 }
 
 export class LyricsService implements LyricsHandler {
   private readonly page: LyricsPagePort | null;
   private readonly lrclibFetch: LyricsFetch | null;
+  private readonly romanizer: LyricsRomanizer | null;
   private readonly maxCache: number;
   private readonly cache = new Map<string, ResolvedLyrics>();
   private readonly inFlight = new Map<
@@ -220,6 +234,7 @@ export class LyricsService implements LyricsHandler {
   constructor(opts: LyricsServiceOptions) {
     this.page = opts.page ?? null;
     this.lrclibFetch = opts.lrclibFetch ?? null;
+    this.romanizer = opts.romanizer ?? null;
     this.maxCache = opts.maxCacheEntries ?? MAX_CACHE_ENTRIES;
   }
 
@@ -268,6 +283,15 @@ export class LyricsService implements LyricsHandler {
     videoId: string,
     track: Track | null,
   ): Promise<ResolvedLyrics | LyricsError> {
+    const base = await this.fetchBase(videoId, track);
+    if ('error' in base) return base;
+    return this.enrichRomanization(base);
+  }
+
+  private async fetchBase(
+    videoId: string,
+    track: Track | null,
+  ): Promise<ResolvedLyrics | LyricsError> {
     let lrcFallback: ResolvedLyrics | null = null;
     let lrcFailed = false;
 
@@ -309,6 +333,65 @@ export class LyricsService implements LyricsHandler {
     }
 
     return { lines: null, plain: null, source: null };
+  }
+
+  private async romanizeBatch(
+    texts: readonly string[],
+  ): Promise<string[] | null> {
+    if (!hasRomanizableScript(texts)) return null;
+    if (this.romanizer) {
+      try {
+        const res = await this.romanizer.romanize(texts);
+        if (res && res.length === texts.length) return res;
+      } catch {
+        // Fall through to basic pure-TS Cyrillic/Greek fallback so lyrics still deliver.
+      }
+    }
+    return texts.map((t) => canonicalizeRomanized(romanizeBasicScripts(t)));
+  }
+
+  private async enrichRomanization(
+    resolved: ResolvedLyrics,
+  ): Promise<ResolvedLyrics> {
+    if (resolved.lines && resolved.lines.length > 0) {
+      const texts = resolved.lines.map((l) => l.text);
+      const rom = await this.romanizeBatch(texts);
+      if (!rom) return resolved;
+      let anyChanged = false;
+      const enriched: LyricsLine[] = resolved.lines.map((line, i) => {
+        const candidate = canonicalizeRomanized(rom[i] ?? '').slice(
+          0,
+          LIMITS.textMax,
+        );
+        if (isMeaningfullyDifferent(line.text, candidate)) {
+          anyChanged = true;
+          return { ...line, romanized: candidate };
+        }
+        return line;
+      });
+      return anyChanged ? { ...resolved, lines: enriched } : resolved;
+    }
+
+    if (resolved.plain) {
+      const split = resolved.plain.split(/\r?\n/);
+      const rom = await this.romanizeBatch(split);
+      if (!rom) return resolved;
+      let anyChanged = false;
+      const mapped = split.map((orig, i) => {
+        const candidate = canonicalizeRomanized(rom[i] ?? '');
+        if (isMeaningfullyDifferent(orig, candidate)) {
+          anyChanged = true;
+          return candidate;
+        }
+        return '';
+      });
+      if (!anyChanged) return resolved;
+      const joined = mapped.join('\n').slice(0, LIMITS.lyricsPlainMax);
+      if (joined.trim().length === 0) return resolved;
+      return { ...resolved, plainRomanized: joined };
+    }
+
+    return resolved;
   }
 
   private async queryLrcLib(

@@ -1,10 +1,10 @@
 # Pear Remote for Android
 
 Native Android (Kotlin, Jetpack Compose) remote for the Pear Desktop
-`phone-remote` plugin. It implements protocol 1.2 as specified in
+`phone-remote` plugin. It implements protocol 1.3 as specified in
 [`protocol/SPEC.md`](../protocol/SPEC.md): the remote (1.0), browsing and
-search of the desktop's YouTube Music (1.1, SPEC section 10), and synced/plain
-lyrics (1.2).
+search of the desktop's YouTube Music (1.1, SPEC section 10), synced/plain
+lyrics (1.2), and lyrics romanization (1.3).
 
 No Google Play services, Firebase, ML Kit or other Google services: the app
 works on de-Googled phones. QR codes are decoded on-device with ZXing.
