@@ -103,6 +103,11 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     var lyricsState by mutableStateOf<LyricsState>(LyricsState.Idle)
         private set
 
+    private val prefs = app.getSharedPreferences("pear_remote_prefs", android.content.Context.MODE_PRIVATE)
+
+    var showRomanization by mutableStateOf(prefs.getBoolean(PREF_ROMANIZATION, true))
+        private set
+
     private val _messages = MutableSharedFlow<Int>(extraBufferCapacity = 4)
     /** One-off messages (string resources) for a snackbar. */
     val messages: SharedFlow<Int> = _messages
@@ -207,6 +212,11 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     fun retry() = policy.reconnect()
 
     // ---------- lyrics ----------
+
+    fun toggleRomanization() {
+        showRomanization = !showRomanization
+        prefs.edit().putBoolean(PREF_ROMANIZATION, showRomanization).apply()
+    }
 
     fun loadLyrics(videoId: String, force: Boolean = false) {
         if (lyricsSupportKnown && !lyricsSupported) {
@@ -394,5 +404,9 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
     override fun onCleared() {
         stopPairing()
         controller.queueVisible = false
+    }
+
+    private companion object {
+        const val PREF_ROMANIZATION = "lyrics_romanization"
     }
 }

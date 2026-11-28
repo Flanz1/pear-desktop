@@ -11,6 +11,7 @@ import dev.pear.remote.client.RemoteSession
 import dev.pear.remote.client.Reply
 import dev.pear.remote.protocol.AppInfo
 import dev.pear.remote.protocol.BrowseTarget
+import dev.pear.remote.protocol.Capabilities
 import dev.pear.remote.protocol.CatalogAction
 import dev.pear.remote.protocol.ErrorCode
 import dev.pear.remote.protocol.PairDevice
@@ -103,16 +104,19 @@ class CatalogInteropTest {
     }
 
     @Test
-    fun `1_2 session with catalog and lyrics - browse, search, suggest, play, open errors, thumbnails, lyrics`() = runBlocking<Unit> {
+    fun `1_3 session with catalog and lyrics - browse, search, suggest, play, open errors, thumbnails, romanized lyrics`() = runBlocking<Unit> {
         val (d, c, s) = connect(catalog = true)
-        assertEquals(ProtocolVersion(1, 2), s.welcome!!.protocol)
+        assertEquals(ProtocolVersion(1, 3), s.welcome!!.protocol)
         assertEquals(CatalogSupport(browse = true, search = true, thumbnails = true), s.catalog)
         assertTrue(s.lyricsSupported)
+        assertTrue(Capabilities.LYRICS_ROMANIZE in s.welcome!!.capabilities)
 
         val lyrics = (s.lyrics("dQw4w9WgXcQ") as Reply.Ok).value
         assertEquals("dQw4w9WgXcQ", lyrics.videoId)
         assertEquals(3, lyrics.lines?.size)
-        assertEquals("First lyric line", lyrics.lines?.get(1)?.text)
+        assertEquals("夜に駆ける", lyrics.lines?.get(1)?.text)
+        assertEquals("yoru ni kakeru", lyrics.lines?.get(1)?.romanized)
+        assertNull(lyrics.lines?.get(2)?.romanized)
         assertEquals("Synthetic", lyrics.source)
         val missingLyrics = (s.lyrics("AAAAAAAAAAA") as Reply.Ok).value
         assertNull(missingLyrics.lines)
@@ -182,9 +186,9 @@ class CatalogInteropTest {
     }
 
     @Test
-    fun `desktop without the catalog - 1_2 negotiated, no capabilities, nothing sent`() = runBlocking<Unit> {
+    fun `desktop without the catalog - 1_3 negotiated, no capabilities, nothing sent`() = runBlocking<Unit> {
         val (_, c, s) = connect(catalog = false)
-        assertEquals(ProtocolVersion(1, 2), s.welcome!!.protocol)
+        assertEquals(ProtocolVersion(1, 3), s.welcome!!.protocol)
         assertEquals(CatalogSupport.NONE, s.catalog)
         assertFalse(s.lyricsSupported)
         assertNull(c.player.value!!.state.track!!.thumb)

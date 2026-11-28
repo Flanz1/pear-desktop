@@ -246,6 +246,7 @@ class PhoneRemoteService {
       const lyrics = new LyricsService({
         page: this.lyricsBridge,
         lrclibFetch,
+        romanizer: this.lyricsBridge,
       });
       this.pairing = new PairingController((req, signal) =>
         confirmPairingDialog(win, req, signal),

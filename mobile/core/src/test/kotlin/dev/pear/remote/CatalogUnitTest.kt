@@ -47,8 +47,8 @@ class CatalogUnitTest {
     )
 
     @Test
-    fun `hello is sent at 1_2`() {
-        assertEquals(ProtocolVersion(1, 2), ProtocolVersion.CURRENT)
+    fun `hello is sent at 1_3`() {
+        assertEquals(ProtocolVersion(1, 3), ProtocolVersion.CURRENT)
     }
 
     @Test

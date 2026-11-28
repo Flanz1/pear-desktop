@@ -239,6 +239,7 @@ export const client = { name: 'pear-remote-android', version: '1.0.0' };
 export const v1 = { major: 1, minor: 0 };
 export const v11 = { major: 1, minor: 1 };
 export const v12 = { major: 1, minor: 2 };
+export const v13 = { major: 1, minor: 3 };
 
 export const pairWithSecret = async (h: Harness) => {
   const { secret } = h.pairing.open();

@@ -149,6 +149,7 @@ object Capabilities {
     const val CATALOG_SEARCH = "catalog.search"
     const val CATALOG_THUMBNAILS = "catalog.thumbnails"
     const val LYRICS = "lyrics"
+    const val LYRICS_ROMANIZE = "lyrics.romanize"
 
     private class Requirement(val minor: Int, val capability: String)
 

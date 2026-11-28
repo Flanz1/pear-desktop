@@ -197,7 +197,7 @@ object ProtocolCodec {
     }
 
     private fun lyrics(r: Reader): ServerMessage.Lyrics {
-        r.keys("type", "id", "videoId", "lines", "plain", "source")
+        val hasPlainRomanized = r.keysWithOptional("plainRomanized", "type", "id", "videoId", "lines", "plain", "source")
         val lines = r.arrOrNull("lines", max = Limits.LYRICS_MAX_LINES)?.let { arr ->
             if (arr.isEmpty()) throw InvalidMessage()
             arr.map { lyricsLine(it.asObject()) }
@@ -208,16 +208,23 @@ object ProtocolCodec {
             lines = lines,
             plain = r.strOrNull("plain") { it.length in 1..Limits.LYRICS_PLAIN_MAX },
             source = r.strOrNull("source", Fields::isText),
+            plainRomanized = if (hasPlainRomanized) {
+                r.strOrNull("plainRomanized") { it.length in 1..Limits.LYRICS_PLAIN_MAX }
+            } else {
+                null
+            },
+            plainRomanizedPresent = hasPlainRomanized,
         )
     }
 
     private fun lyricsLine(o: JsonObject): LyricsLine {
         val r = Reader(o)
-        r.keys("startSeconds", "endSeconds", "text")
+        val hasRomanized = r.keysWithOptional("romanized", "startSeconds", "endSeconds", "text")
         return LyricsLine(
             startSeconds = r.seconds("startSeconds"),
             endSeconds = r.secondsOrNull("endSeconds"),
             text = r.str("text", Fields::isText),
+            romanized = if (hasRomanized) r.str("romanized", Fields::isText) else null,
         )
     }
 
@@ -796,12 +803,16 @@ object ProtocolCodec {
                                     put("startSeconds", num(l.startSeconds))
                                     put("endSeconds", l.endSeconds?.let(::num) ?: JsonNull)
                                     put("text", JsonPrimitive(l.text))
+                                    l.romanized?.let { put("romanized", JsonPrimitive(it)) }
                                 })
                             }
                         }
                     } ?: JsonNull,
                 )
                 put("plain", m.plain.json())
+                if (m.plainRomanizedPresent || m.plainRomanized != null) {
+                    put("plainRomanized", m.plainRomanized.json())
+                }
                 put("source", m.source.json())
             }
         }

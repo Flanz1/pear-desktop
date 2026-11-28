@@ -1,6 +1,6 @@
 {
   "$id": "https://github.com/Flanz1/pear-desktop/protocol/schema/client-command.schema.json",
-  "title": "Phone command after welcome (protocol 1.2)",
+  "title": "Phone command after welcome (protocol 1.3)",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "oneOf": [
     {

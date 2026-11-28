@@ -167,7 +167,7 @@ sealed interface ServerMessage {
         override fun hashCode() = data.hashCode()
     }
 
-    // ---- 1.2, only in answer to lyrics.get ----
+    // ---- 1.2 (romanization 1.3), only in answer to lyrics.get ----
 
     data class Lyrics(
         val id: String,
@@ -175,10 +175,17 @@ sealed interface ServerMessage {
         val lines: List<LyricsLine>?,
         val plain: String?,
         val source: String?,
+        val plainRomanized: String? = null,
+        val plainRomanizedPresent: Boolean = plainRomanized != null,
     ) : ServerMessage
 }
 
-data class LyricsLine(val startSeconds: Double, val endSeconds: Double?, val text: String)
+data class LyricsLine(
+    val startSeconds: Double,
+    val endSeconds: Double?,
+    val text: String,
+    val romanized: String? = null,
+)
 
 data class PairDevice(val name: String, val model: String?)
 
