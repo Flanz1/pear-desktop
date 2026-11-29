@@ -3,8 +3,15 @@ name: Build Pear Desktop
 on:
   push:
     branches: [ master ]
+  pull_request:
+    types: [ opened, synchronize, reopened, ready_for_review ]
+  workflow_dispatch:
 
 permissions: {}
+
+concurrency:
+  group: build-pear-desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 env:
   NODE_VERSION: "24.x"
@@ -13,11 +20,11 @@ jobs:
   build:
     permissions:
       contents: write
-    if: github.event.pull_request.draft == false
-    name: Build Pear Desktop
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    name: Build Pear Desktop (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         os: [ ubuntu-latest, windows-latest ]
 
@@ -87,6 +94,89 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
         with:
           run: pnpm test:debug
+
+      - name: Package test build on Linux
+        if: startsWith(matrix.os, 'ubuntu') && (github.repository != 'pear-devs/pear-desktop' || github.event_name == 'pull_request')
+        run: |
+          pnpm electron-builder --linux AppImage rpm deb --x64 -p never --config electron-builder.dev.yml
+
+      - name: Package test build on Windows
+        if: startsWith(matrix.os, 'windows') && (github.repository != 'pear-devs/pear-desktop' || github.event_name == 'pull_request')
+        shell: bash
+        run: |
+          pnpm electron-builder --win nsis portable --x64 -p never --config electron-builder.dev.yml
+
+      - name: Upload desktop artifacts
+        if: github.repository != 'pear-devs/pear-desktop' || github.event_name == 'pull_request'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: pear-desktop-${{ matrix.os }}
+          path: |
+            pack/*.exe
+            pack/*.AppImage
+            pack/*.rpm
+            pack/*.deb
+          retention-days: 7
+          if-no-files-found: error
+
+  build-android:
+    permissions:
+      contents: read
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    name: Build Pear Remote (Android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Check mobile/ exists
+        id: exists
+        run: |
+          if [ -f mobile/gradlew ] && [ -f mobile/settings.gradle.kts ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::mobile/ is not present on this branch; skipping Android build."
+          fi
+
+      - name: Validate Gradle wrapper
+        if: steps.exists.outputs.present == 'true'
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Setup JDK 17
+        if: steps.exists.outputs.present == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        if: steps.exists.outputs.present == 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        if: steps.exists.outputs.present == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
+
+      - name: Build Android debug APK
+        if: steps.exists.outputs.present == 'true'
+        working-directory: mobile
+        run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --stacktrace
+
+      - name: Upload Android APK artifact
+        if: steps.exists.outputs.present == 'true'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: pear-remote-android-apk
+          path: mobile/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
 
 
   release:
