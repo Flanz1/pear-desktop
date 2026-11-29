@@ -141,9 +141,72 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  build-android:
+    name: Build Android APK
+    needs: check-permissions
+    if: needs.check-permissions.outputs.has-write-access == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: pr-build-artifacts-${{ github.event.pull_request.number }}-android
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: Check mobile/ exists
+        id: exists
+        run: |
+          if [ -f mobile/gradlew ] && [ -f mobile/settings.gradle.kts ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::mobile/ is not present on this branch; skipping Android build."
+          fi
+
+      - name: Validate Gradle wrapper
+        if: steps.exists.outputs.present == 'true'
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Setup JDK 17
+        if: steps.exists.outputs.present == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        if: steps.exists.outputs.present == 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        if: steps.exists.outputs.present == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+
+      - name: Build Android debug APK
+        if: steps.exists.outputs.present == 'true'
+        working-directory: mobile
+        run: ./gradlew :core:test :app:assembleDebug :app:lintDebug --stacktrace
+
+      - name: Upload Android APK artifact
+        if: steps.exists.outputs.present == 'true'
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
+        with:
+          name: build-artifacts-android
+          path: mobile/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
+
   comment:
     name: Comment on PR
-    needs: [check-permissions, build]
+    needs: [check-permissions, build, build-android]
     if: always() && needs.check-permissions.outputs.has-write-access == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -157,9 +220,10 @@ jobs:
             const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId}`;
 
             const buildResult = '${{ needs.build.result }}';
+            const androidResult = '${{ needs.build-android.result }}';
 
             let comment;
-            if (buildResult === 'success') {
+            if (buildResult === 'success' && androidResult === 'success') {
               comment = `## 🚀 Build Artifacts Ready!
 
             The builds have completed successfully. You can download the artifacts from the workflow run:
@@ -169,18 +233,19 @@ jobs:
             ### Available builds:
             - **Windows**: \`build-artifacts-windows-latest\`
             - **Linux**: \`build-artifacts-ubuntu-latest\`
+            - **Android**: \`build-artifacts-android\`
 
             *Note: Artifacts are available for 7 days.*`;
-            } else if (buildResult === 'failure') {
+            } else if (buildResult === 'failure' || androidResult === 'failure') {
               comment = `## ❌ Build Failed
 
-            Unfortunately, one or more builds failed. Please check the workflow run for details:
+            Unfortunately, one or more builds failed (Desktop: **${buildResult}**, Android: **${androidResult}**). Please check the workflow run for details:
 
             **[View Workflow Run](${runUrl})**`;
             } else {
-              comment = `## ⚠️ Build Status: ${buildResult}
+              comment = `## ⚠️ Build Status: Desktop ${buildResult} / Android ${androidResult}
 
-            The build process completed with status: **${buildResult}**
+            The build process completed. Please check the workflow run for details:
 
             **[View Workflow Run](${runUrl})**`;
             }
