@@ -4,7 +4,8 @@
 - Give each agent a clear objective, context, scope, constraints, and completion criteria. Never pass my prompt through raw.
 - Assign ownership by directory so agents don't overlap; sequence shared changes.
 - Coding agents work in isolated git worktrees on `agent/<task>`.
-- Route to subagents:
+- **Single-task rule:** When there is only one task at hand, do **not** spin up a `devops` or `ui-ux` subagent—handle it directly in the current session (reading `.claude/agents/<role>.md` for any role-specific safety/approval rules). Only spawn subagents when running multiple tasks in parallel or isolating a separate workstream.
+- Route to subagents (parallel/multi-task work only):
   - `desktop/` app logic → `desktop`
   - `mobile/` app logic → `mobile`
   - `protocol/` contract, pairing, connection security → `protocol`
@@ -38,7 +39,7 @@
 # Shared agent instructions (all agents)
 
 ## Working & security
-- Stay within assigned scope and worktree. Never commit to `main`, force-push, or delete others' branches.
+- Stay within assigned scope and worktree. Never commit to `master`, force-push, or delete others' branches.
 - Continue until done or blocked. Request escalation if your assigned model isn't enough; don't lower quality.
 - No Claude-Session trailers or session links in commits, PRs, or release notes.
 - Never log, commit, or print Google account cookies, auth tokens, pairing tokens, or signing keys (including debug output, fixtures, or bug reports).
@@ -46,7 +47,7 @@
 
 ## Code review (Neon + Antigravity)
 - Before opening a PR for non-trivial code changes, run once from your worktree root (after local checks pass):
-  `pwsh -NoProfile -File "C:\Users\marko\bin\neon-review.ps1"` (pass `-Base main` if already committed; skip for fast-track JSON, trivial styling/copy tweaks, docs-only, or tiny <30-line mechanical diffs).
+  `pwsh -NoProfile -File "C:\Users\marko\bin\neon-review.ps1"` (pass `-Base master` if already committed; skip for fast-track JSON, trivial styling/copy tweaks, docs-only, or tiny <30-line mechanical diffs).
 - After it finishes, run `git diff --stat`, re-read **only** files the fixer modified, confirm edits stayed in your directory ownership with no leaked secrets/tokens, and re-run local checks.
 - Exit codes:
   - **`0`** → clean; note any `low` findings under **Unresolved** if deferred.
@@ -56,8 +57,8 @@
 
 ## CI, merging & fast-track
 - **CI failure:** You get **1 self-fix attempt** if the failure is clearly in your own code/tests. If it's outside your scope, looks infra/flaky/platform-specific, or fails again, stop and report the failing check, error, and diagnosis to the coordinator.
-- **Merge failure:** If routine (behind `main`), rebase, re-run CI, retry once; otherwise report to coordinator.
-- **Auto-merge** only when: Neon review passed or exited `2` (for non-fast-track), branch is up to date with `main`, ≥1 CI check ran and all passed on every affected platform target, no conflicts.
+- **Merge failure:** If routine (behind `master`), rebase, re-run CI, retry once; otherwise report to coordinator.
+- **Auto-merge** only when: Neon review passed or exited `2` (for non-fast-track), branch is up to date with `master`, ≥1 CI check ran and all passed on every affected platform target, no conflicts.
 - **Fast-track JSON:** Value-only edits in JSON data/config (never `package.json`, lockfiles, CI config, protocol schemas, or app manifests). Skip local tests and Neon review; verify with `jq empty <file>` and open PR.
 
 ## Reporting
