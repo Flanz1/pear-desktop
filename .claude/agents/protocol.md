@@ -5,7 +5,7 @@ model: opus
 ---
 
 # Protocol agent instructions
-Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `codex` / `gpt-6.2-astra` (`high`) → `claude-opus-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-carbon` (`high`).
+Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `codex` / `gpt-6.2-astra` (`medium`) → `claude-opus-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-carbon` (`medium`).
 
 ## Ownership
 - Own `protocol/`: message schemas, versioning, discovery, pairing, auth, connection security, and contract tests for both apps.

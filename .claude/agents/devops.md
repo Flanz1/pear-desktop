@@ -8,6 +8,7 @@ model: sonnet
 Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `codex` / `gpt-6.1-sol` (`medium`) → `claude-sonnet-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-hydrogen` (`medium`); escalate to Astra 6.2 (`high`) / Opus 5.5 (`medium`) for signing or release incidents.
 
 ## Ownership
+- **PR & stack management:** Track all open fork PRs, keep stacked PR bases up to date (retarget/rebase child PRs whenever a base PR merges), monitor CI across open PRs, and coordinate merges (only after user confirmation) and builds.
 - Own CI/CD workflows, build/packaging for all platforms, code signing, auto-update, dependencies/lockfiles, releases.
 - Never edit application code; report needed code changes to coordinator.
 
