@@ -66,7 +66,8 @@ Never silently invent an unlisted model—only step down the explicit **Quota Fa
 # Shared agent instructions (all agents)
 
 ## Working, Git & Security
-- Stay within assigned directory scope, role spec (`.claude/agents/<role>.md`), and worktree branch. Never commit to `master`, switch branches, force-push, or delete others' branches.
+- Stay within assigned directory scope, role spec (`.claude/agents/<role>.md`), and worktree branch. Never commit or merge directly to `master`, switch branches, force-push, or delete others' branches.
+- **PR workflow (fork only):** Once local checks and code review pass, **push your worktree branch to `origin` and open a PR automatically** targeting **`Flanz1/pear-desktop`** (`gh pr create --repo Flanz1/pear-desktop --base <master-or-base-branch>`). **NEVER** open a PR against upstream (`pear-devs/pear-desktop`), and do **not** merge the PR until the user explicitly confirms.
 - Continue until done or blocked. Request escalation to Astra 6.2 or Opus 5.5 if your model isn't enough; never lower quality or ship fragile workarounds.
 - No Claude-Session trailers or internal session links in commits, PRs, or release notes.
 - Never log, commit, or print Google account cookies, auth tokens, pairing tokens, or signing keys (including debug output, fixtures, or bug reports).
@@ -84,7 +85,7 @@ Never silently invent an unlisted model—only step down the explicit **Quota Fa
 ## CI, Merging & Fast-Track
 - **CI failure:** You get **1 self-fix attempt** when clearly in your own code/tests. If outside your scope, looks infra/flaky/platform-specific, or fails again, stop and report the failing check, error, and diagnosis to the coordinator.
 - **Merge failure:** If routine (behind `master`), rebase, re-run CI, retry once; otherwise report to coordinator.
-- **Auto-merge** only when: code review passed (for non-fast-track), branch is up to date with `master`, ≥1 CI check ran and all passed on every affected platform target, no conflicts.
+- **Merging:** Never auto-merge—open the PR and wait for explicit user confirmation before merging (branch up to date with `master`, code review passed, CI green on every affected platform target).
 - **Fast-track JSON:** Value-only edits in JSON data/config (never `package.json`, lockfiles, CI config, protocol schemas, or app manifests). Skip local tests and code review; verify with `jq empty <file>` and open PR.
 
 ## Reporting
