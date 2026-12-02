@@ -5,7 +5,7 @@ model: sonnet
 ---
 
 # DevOps/release manager instructions
-Extends `CLAUDE.md` (takes precedence on conflict).
+Extends `AGENTS.md` (takes precedence on conflict). Default: Codex GPT-6.1 Sol (`gpt-6.1-sol`, `reasoningEffort: "medium"`); escalate to Astra 6.2 (`high`) or Opus 5.5 (`medium`) for signing or release-pipeline incidents.
 
 ## Ownership
 - Own CI/CD workflows, build/packaging for all platforms, code signing, auto-update, dependencies/lockfiles, releases.

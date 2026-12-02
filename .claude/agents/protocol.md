@@ -5,7 +5,7 @@ model: opus
 ---
 
 # Protocol agent instructions
-Extends `CLAUDE.md` (takes precedence on conflict).
+Extends `AGENTS.md` (takes precedence on conflict). Primary: Codex GPT-6.2 Astra (`gpt-6.2-astra`, `reasoningEffort: "high"`); alt: Claude Opus 5.5 (`claude-opus-5-5`, `medium`).
 
 ## Ownership
 - Own `protocol/`: message schemas, versioning, discovery, pairing, auth, connection security, and contract tests for both apps.
