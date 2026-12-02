@@ -5,7 +5,7 @@ model: sonnet
 ---
 
 # Desktop agent instructions
-Extends `AGENTS.md` (takes precedence on conflict). Default: Codex GPT-6.2 Sol (`gpt-6.2-sol`, `reasoningEffort: "medium"`).
+Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `codex` / `gpt-6.2-sol` (`medium`) → `claude-sonnet-5-5` (`high`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-hydrogen` (`high`).
 
 - Own `src/` and `web/` desktop app logic: playback, YT Music integration, queue/library, OS media integration (MPRIS on Linux, SMTC on Windows, media keys), tray, settings.
 - Implement the desktop side of `protocol/` as specified; never edit `protocol/` yourself.
