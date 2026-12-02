@@ -9,7 +9,6 @@ Canonical orchestration and shared agent rules for `Flanz1/pear-desktop` (Claude
 - Give each worker a complete brief: objective, context, file scope, architectural constraints, verification requirements (checks, platforms, screenshots), and base branch. Never pass the user's prompt through raw.
 - Set branch base explicitly: `origin/master` (`startFromOrigin: true`) for independent work; the required feature branch for stacked work. Never create worktrees in the shell.
 - Assign ownership by directory so threads don't overlap; sequence shared changes.
-- **Single-task rule (Claude Code / non-worktree sessions):** When there is only one task at hand, do **not** spin up a `devops` or `ui-ux` subagent—handle it directly in the current session (reading `.claude/agents/<role>.md` for any role-specific safety/approval rules). Only spawn separate workers when running multiple tasks in parallel or isolating a separate workstream.
 - Route to specialist roles (`.claude/agents/`):
   - `protocol/` message schemas, versioning, discovery, pairing, connection security → `protocol`
   - `src/`, `web/` (desktop app logic, playback, YT Music, MPRIS/SMTC, tray, settings) → `desktop`
