@@ -8,7 +8,7 @@ Canonical instructions for `Flanz1/pear-desktop` in vanilla T3 Code (Claude, Cod
   - `protocol/` message schemas, versioning, discovery, pairing, connection security → `.claude/agents/protocol.md`
   - `src/`, `web/` (desktop app logic, playback, YT Music, MPRIS/SMTC, tray, settings) → `.claude/agents/desktop.md`
   - `mobile/` app logic, connection handling, remote controls, queue, background behavior → `.claude/agents/mobile.md`
-  - Styling, design tokens, layout, presentational components, icons/assets, copy, UX flows, accessibility → `.claude/agents/ui-ux.md`
+  - Styling, design tokens, layout, presentational components, icons/assets, copy, UX flows, accessibility → `.claude/agents/ui-ux.md` (sequence with `desktop`/`mobile` when touching the same app files)
   - `.github/`, `electron-builder*.yml`, `tools/`, `patches/`, `release-notes/`, dependencies/lockfiles, signing, releases → `.claude/agents/devops.md`
 - For cross-app features, implement and verify in order: `protocol` → `desktop` → `mobile`.
 
@@ -19,7 +19,7 @@ Canonical instructions for `Flanz1/pear-desktop` in vanilla T3 Code (Claude, Cod
 - Never log, commit, or print Google account cookies, auth tokens, pairing tokens, or signing keys (including debug output, fixtures, or bug reports).
 
 ## Subagents & Code Review
-- **Subagents:** Use native subagents for same-provider default subtasks (Claude `Agent` with `run_in_background: false`; Codex `spawn_agent`), or `delegate_task` for cross-provider/custom options (call `orchestrator_capabilities` once per thread first). Prefer cheap models for lookups/smoke tests: `antigravity` / `gemini-3.8-flash` (`medium`) → `claudeAgent` / `claude-haiku-5-5` (`medium`) → `codex` / `gpt-6.1-sol` (`low`). Subagents never spawn nested subagents, create worktrees, or push commits.
+- **Subagents:** Use native subagents for same-provider default subtasks (Claude `Agent` with `run_in_background: false`; Codex `spawn_agent`; Antigravity `invoke_subagent`), or `delegate_task` for cross-provider/custom options (call `orchestrator_capabilities` once per thread first). Prefer cheap models for lookups/smoke tests: `antigravity` / `gemini-3.8-flash` (`medium`) → `claudeAgent` / `claude-haiku-5-5` (`medium`) → `codex` / `gpt-6.1-sol` (`low`). Subagents never spawn nested subagents, create worktrees, or push commits.
 - **Pre-PR code review:** For non-trivial changes (skip fast-track JSON, trivial styling/copy tweaks, docs-only, or tiny <30-line diffs), launch **1** fresh read-only `delegate_task` (`role: "review"`, following `.claude/agents/reviewer.md`):
   - Fallback chain on quota limits: `antigravity` / `gemini-4-neon` (`thought_level: "medium"`) → `codex` / `gpt-6.2-astra` (`reasoningEffort: "medium"`) → (`claudeAgent` / `antigravity`) `claude-sonnet-5-5` (`medium`).
   - Cap at **1 review + max 1 re-check** (fresh `delegate_task`, never `t3_thread_send`; skip re-check for trivial nits/test-only fixes).

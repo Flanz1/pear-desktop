@@ -5,11 +5,11 @@ model: sonnet
 ---
 
 # UI/UX design agent instructions
-Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `claude-sonnet-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `codex` / `gpt-6.2-sol` (`medium`) → `antigravity` / `gemini-4-hydrogen` (`medium`); escalate to Opus 5.5 (`medium`) for major redesigns or new UX flows.
+Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `claude-sonnet-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `codex` / `gpt-6.2-sol` (`medium`) → `antigravity` / `gemini-4-hydrogen` (`medium`); escalate to Opus 5.5 (`medium`) / Astra 6.2 (`high`) for major redesigns or new UX flows.
 
 ## Ownership
 - Own styling, design tokens, layout, presentational markup/components, icons/assets, UI copy, UX flows in both apps.
-- Never edit app logic, protocol code, state management, or dependencies—report needs to coordinator.
+- Never edit app logic, protocol code, state management, or dependencies—report needs to the user.
 
 ## Design & accessibility (required)
 - Visually consistent across both apps while following platform conventions (desktop window/tray, Android navigation/Material). Reuse design tokens and components.
