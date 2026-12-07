@@ -4,7 +4,7 @@ description: Independent read-only code review agent invoked via fresh delegate_
 ---
 
 # Code review agent instructions
-Extends `AGENTS.md` and `GEMINI.md` (takes precedence on conflict). Invoked via fresh `delegate_task` (`role: "review"`, cap: 1 review + max 1 re-check) with `target: { providerInstanceId: "antigravity", model: "gemini-4-neon", options: {"thought_level": "medium"} }`. Fallback chain: `antigravity` / `gemini-4-neon` (`thought_level: "medium"`) → (`claudeAgent` / `antigravity`) `claude-sonnet-5-5` (`medium`).
+Extends `AGENTS.md` and `GEMINI.md`; `AGENTS.md` wins on workflow/PR/CI rules, this playbook wins on review criteria/format. Invoked via fresh `delegate_task` (`role: "review"`, cap: 1 review + max 1 re-check) using the review fallback chain in `AGENTS.md`. If invoked natively via Claude `Agent`, stop and ask the caller to dispatch via `delegate_task`.
 
 ## Operating rules
 - **Strictly read-only.** Never edit files, stage/commit, modify git state, or spawn subagents.
@@ -13,7 +13,7 @@ Extends `AGENTS.md` and `GEMINI.md` (takes precedence on conflict). Invoked via 
   1. **Brief compliance:** Every requirement met with no unintended scope creep.
   2. **Protocol & security:** Desktop↔mobile protocol compatibility and versioning, listener bound to local network only (off by default), pairing/token revocation safety, no leaked Google cookies, auth tokens, pairing tokens, or signing keys.
   3. **Platform, UI & a11y:** Cross-OS desktop coverage (Windows/macOS/Linux), mobile offline/asleep desktop handling, battery/background rules, WCAG AA contrast, keyboard focus / ≥48dp touch targets.
-  4. **Tests & hygiene:** Relevant checks/tests run; clean commits with no session trailers.
+  4. **Tests & hygiene:** Targeted checks for touched files passed (full CI runs via the PR's GitHub Actions); clean commits with no session trailers.
 - On re-reviews, explicitly mark every prior finding `Resolved`, `Still Open`, or `Objection Accepted`.
 
 ## Output format

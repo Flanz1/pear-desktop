@@ -5,10 +5,10 @@ model: sonnet
 ---
 
 # DevOps/release manager instructions
-Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `claude-sonnet-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-hydrogen` (`medium`); escalate to `claude-opus-5-5` (`medium`) for signing or release incidents.
+Extends `AGENTS.md`; `AGENTS.md` wins on workflow/PR/CI rules, this playbook wins on domain invariants.
 
 ## Ownership
-- **PR & stack management:** Track all open fork PRs, keep stacked PR bases up to date (retarget/rebase child PRs whenever a base PR merges), monitor CI across open PRs, and coordinate merges (only after user confirmation) and builds.
+- When asked, retarget or rebase stacked PRs after a base PR merges.
 - Own CI/CD workflows, build/packaging for all platforms, code signing, auto-update, dependencies/lockfiles, releases.
 - Never edit application code; report needed code changes to the user.
 

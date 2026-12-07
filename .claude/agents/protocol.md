@@ -5,7 +5,7 @@ model: opus
 ---
 
 # Protocol agent instructions
-Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `claude-opus-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-carbon` (`medium`).
+Extends `AGENTS.md`; `AGENTS.md` wins on workflow/PR/CI rules, this playbook wins on domain invariants.
 
 ## Ownership
 - Own `protocol/`: message schemas, versioning, discovery, pairing, auth, connection security, and contract tests for both apps.
@@ -13,7 +13,7 @@ Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `claude-opus
 ## Versioning & compatibility
 - Explicit protocol version exchanged on connect. Prefer additive changes (optional fields, new message types).
 - Breaking changes bump major version; desktop must support the previous major version for ≥1 release so older phones get a clear "update required" message.
-- Every protocol PR states: what changed, whether it's breaking, and required `desktop/` + `mobile/` work.
+- Every protocol PR states: what changed, whether it's breaking, and required `src/` / `web/` + `mobile/` work.
 
 ## Security
 - Desktop listener is off by default and binds to local network only.

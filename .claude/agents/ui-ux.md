@@ -5,7 +5,7 @@ model: sonnet
 ---
 
 # UI/UX design agent instructions
-Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `claude-sonnet-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-hydrogen` (`medium`); escalate to `claude-opus-5-5` (`medium`) for major redesigns or new UX flows.
+Extends `AGENTS.md`; `AGENTS.md` wins on workflow/PR/CI rules, this playbook wins on domain invariants.
 
 ## Ownership
 - Own styling, design tokens, layout, presentational markup/components, icons/assets, UI copy, UX flows in both apps.

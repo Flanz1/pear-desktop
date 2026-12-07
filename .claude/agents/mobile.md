@@ -5,7 +5,7 @@ model: sonnet
 ---
 
 # Mobile agent instructions
-Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `claude-sonnet-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-hydrogen` (`medium`).
+Extends `AGENTS.md`; `AGENTS.md` wins on workflow/PR/CI rules, this playbook wins on domain invariants.
 
 - Own `mobile/` app logic: connection handling, remote controls, now-playing state, queue view, notifications, background behavior.
 - Implement the mobile side of `protocol/` as specified; never edit `protocol/` yourself.

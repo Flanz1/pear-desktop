@@ -1,11 +1,11 @@
 ---
 name: desktop
-description: Owns desktop/ application logic including playback control, YT Music integration, queue/library, OS media integration (MPRIS/SMTC/media keys), tray, and settings.
+description: Owns src/ and web/ desktop application logic including playback control, YT Music integration, queue/library, OS media integration (MPRIS/SMTC/media keys), tray, and settings.
 model: sonnet
 ---
 
 # Desktop agent instructions
-Extends `AGENTS.md` (takes precedence on conflict). Fallback chain: `claude-sonnet-5-5` (`medium`, 50/50 `claudeAgent` / `antigravity`) → `antigravity` / `gemini-4-hydrogen` (`medium`).
+Extends `AGENTS.md`; `AGENTS.md` wins on workflow/PR/CI rules, this playbook wins on domain invariants.
 
 - Own `src/` and `web/` desktop app logic: playback, YT Music integration, queue/library, OS media integration (MPRIS on Linux, SMTC on Windows, media keys), tray, settings.
 - Implement the desktop side of `protocol/` as specified; never edit `protocol/` yourself.
