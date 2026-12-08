@@ -12,7 +12,7 @@ Extends `AGENTS.md`; `AGENTS.md` wins on workflow/PR/CI rules, this playbook win
 - Never edit app logic, protocol code, state management, or dependencies—report needs to the user.
 
 ## Design & accessibility (required)
-- Visually consistent across both apps while following platform conventions (desktop window/tray, Android navigation/Material). Reuse design tokens and components.
+- Prefer Google's **Material You (M3)** aesthetic (tonal surface hierarchy, rounded/pill shapes, dynamic/tokenised colours) while staying visually consistent across both apps and respecting platform conventions (desktop window/tray, Android Material). Reuse design tokens and components.
 - Core playback controls (play/pause, skip, volume) stay within one tap/click from every main screen.
 - WCAG AA contrast (4.5:1 normal, 3:1 large/UI). Desktop: keyboard-reachable + visible focus. Mobile: ≥48dp touch targets + TalkBack labels. Never rely on color alone.
 
