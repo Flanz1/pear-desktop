@@ -37,6 +37,7 @@ export default createPlugin({
     unregister: null as (() => void) | null,
     update: null as (() => void) | null,
     interval: null as NodeJS.Timeout | null,
+    observer: null as MutationObserver | null,
     lastMediaType: null as 'video' | 'image' | null,
     lastVideoSource: null as string | null,
     lastImageSource: null as string | null,
@@ -165,34 +166,49 @@ export default createPlugin({
 
         /* hooking */
         let canvasInterval: NodeJS.Timeout | null = null;
-        canvasInterval = setInterval(
-          onSync,
-          Math.max(1, Math.ceil(1000 / this.buffer)),
-        );
+        let settleTimeout: NodeJS.Timeout | null = null;
 
-        const onPause = () => {
+        const stopSync = () => {
           if (canvasInterval) clearInterval(canvasInterval);
+          if (settleTimeout) clearTimeout(settleTimeout);
           canvasInterval = null;
+          settleTimeout = null;
         };
-        const onPlay = () => {
-          if (canvasInterval) clearInterval(canvasInterval);
+        const startSync = () => {
+          stopSync();
           canvasInterval = setInterval(
             onSync,
             Math.max(1, Math.ceil(1000 / this.buffer)),
           );
         };
-        songVideo.addEventListener('pause', onPause);
-        songVideo.addEventListener('play', onPlay);
+        // While paused the frame doesn't change: draw only until the blend
+        // towards it has settled, then stop.
+        const settle = () => {
+          startSync();
+          settleTimeout = setTimeout(stopSync, this.interpolationTime * 2);
+        };
+        const onSeeked = () => {
+          if (video.paused) settle();
+        };
+
+        if (video.paused) settle();
+        else startSync();
+
+        // On the video itself: media events don't bubble to #song-video.
+        video.addEventListener('pause', settle);
+        video.addEventListener('play', startSync);
+        video.addEventListener('seeked', onSeeked);
 
         /* injecting */
         videoWrapper.prepend(blurCanvas);
 
         /* cleanup */
         return () => {
-          if (canvasInterval) clearInterval(canvasInterval);
+          stopSync();
 
-          songVideo.removeEventListener('pause', onPause);
-          songVideo.removeEventListener('play', onPlay);
+          video.removeEventListener('pause', settle);
+          video.removeEventListener('play', startSync);
+          video.removeEventListener('seeked', onSeeked);
 
           if (blurCanvas.isConnected) blurCanvas.remove();
         };
@@ -239,7 +255,7 @@ export default createPlugin({
       };
 
       /* needed for switching between different views (e.g. miniplayer) */
-      const observer = new MutationObserver((mutationsList) => {
+      this.observer = new MutationObserver((mutationsList) => {
         for (const mutation of mutationsList) {
           if (mutation.type === 'attributes') {
             injectBlurElement(true);
@@ -249,7 +265,7 @@ export default createPlugin({
       });
 
       if (playerPage) {
-        observer.observe(playerPage, { attributes: true });
+        this.observer.observe(playerPage, { attributes: true });
 
         /* fallback ticker for when the observer isn't triggered */
         this.interval = setInterval(injectBlurElement, 1000);
@@ -268,7 +284,10 @@ export default createPlugin({
     },
     stop() {
       this.update = null;
+      this.observer?.disconnect();
+      this.observer = null;
       this.unregister?.();
+      this.unregister = null;
       if (this.interval) clearInterval(this.interval);
     },
   },
