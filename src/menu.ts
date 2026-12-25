@@ -149,6 +149,8 @@ export const mainMenuTemplate = async (
 
   const langResources = await languageResources();
   const availableLanguages = Object.keys(langResources);
+  // Read once: every `config.get` reads and parses the config file.
+  const currentLanguage = config.get('options.language') ?? 'en';
 
   return [
     {
@@ -496,7 +498,7 @@ export const mainMenuTemplate = async (
                 (lang): Electron.MenuItemConstructorOptions => ({
                   label: `${langResources[lang].translation.language?.name ?? 'Unknown'} (${langResources[lang].translation.language?.['local-name'] ?? 'Unknown'})`,
                   type: 'checkbox',
-                  checked: (config.get('options.language') ?? 'en') === lang,
+                  checked: currentLanguage === lang,
                   click() {
                     config.setMenuOption('options.language', lang);
                     refreshMenu(win);

@@ -37,7 +37,7 @@ import {
   getAllLoadedMainPlugins,
   loadAllMainPlugins,
 } from '@/loader/main';
-import { refreshMenu, setApplicationMenu } from '@/menu';
+import { refreshMenu } from '@/menu';
 import musicPlayerCss from '@/music-player.css?inline';
 import { defaultAuthProxyConfig } from '@/plugins/auth-proxy-adapter/config';
 import { fileExists, injectCSS, injectCSSAsFile } from '@/plugins/utils/main';
@@ -786,7 +786,6 @@ app.whenReady().then(async () => {
   });
 
   mainWindow = await createMainWindow();
-  await setApplicationMenu(mainWindow);
   await refreshMenu(mainWindow);
   setUpTray(app, mainWindow);
 
