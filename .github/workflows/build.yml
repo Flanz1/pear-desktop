@@ -3,8 +3,11 @@ name: Build Pear Desktop
 on:
   push:
     branches: [ master ]
+    # Docs and agent instructions are not part of any build output.
+    paths-ignore: [ '**/*.md', '.claude/**' ]
   pull_request:
     types: [ opened, synchronize, reopened, ready_for_review ]
+    paths-ignore: [ '**/*.md', '.claude/**' ]
   workflow_dispatch:
 
 permissions: {}
