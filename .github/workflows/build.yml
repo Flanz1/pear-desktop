@@ -119,10 +119,12 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # Not on pull requests: PR Checks runs the same Gradle tasks for every PR that
+  # can change the APK, and uploads it as `pear-remote-debug-apk`.
   build-android:
     permissions:
       contents: read
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request'
     name: Build Pear Remote (Android)
     runs-on: ubuntu-latest
     timeout-minutes: 30
