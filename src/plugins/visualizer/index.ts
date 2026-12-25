@@ -62,12 +62,16 @@ type RenderProps = {
   audioContext: AudioContext | null;
   audioSource: MediaElementAudioSourceNode | null;
   observer: ResizeObserver | null;
+  onAudioCanPlay:
+    | ((e: DocumentEventMap['peard:audio-can-play']) => void)
+    | null;
 };
 
 export default createPlugin({
   name: () => t('plugins.visualizer.name'),
   description: () => t('plugins.visualizer.description'),
   restartNeeded: false,
+  // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- false positive: the plugin's types are inferred from it
   config: {
     enabled: false,
     type: 'butterchurn',
@@ -154,11 +158,13 @@ export default createPlugin({
   },
 
   renderer: {
+    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- false positive: the plugin's types are inferred from it
     props: {
       visualizerInstance: null,
       audioContext: null,
       audioSource: null,
       observer: null,
+      onAudioCanPlay: null,
     } as RenderProps,
 
     createVisualizer(
@@ -232,16 +238,54 @@ export default createPlugin({
       this.createVisualizer(newConfig);
     },
 
-    onPlayerApiReady(_, { getConfig }) {
+    async onPlayerApiReady(_, { getConfig }) {
+      this.props.onAudioCanPlay = async (e) => {
+        const { audioContext, audioSource } = e.detail;
+        const sourceChanged =
+          this.props.audioContext !== audioContext ||
+          this.props.audioSource !== audioSource;
+        this.props.audioContext = audioContext;
+        this.props.audioSource = audioSource;
+
+        // Fires for every track, but the audio graph normally stays the same,
+        // so the running visualizer can be kept. Vudio is the exception: it
+        // draws from a captured stream whose tracks change with the video.
+        const config = await getConfig();
+        if (!this.props.onAudioCanPlay) return; // stopped meanwhile
+        if (
+          this.props.visualizerInstance &&
+          !sourceChanged &&
+          config.type !== 'vudio'
+        ) {
+          return;
+        }
+        this.createVisualizer(config);
+      };
       document.addEventListener(
         'peard:audio-can-play',
-        async (e) => {
-          this.props.audioContext = e.detail.audioContext;
-          this.props.audioSource = e.detail.audioSource;
-          this.createVisualizer(await getConfig());
-        },
+        this.props.onAudioCanPlay,
         { passive: true },
       );
+
+      // Enabled again while the app is running: don't wait for the next track.
+      if (this.props.audioContext) {
+        this.createVisualizer(await getConfig());
+      }
+    },
+
+    stop() {
+      if (this.props.onAudioCanPlay) {
+        document.removeEventListener(
+          'peard:audio-can-play',
+          this.props.onAudioCanPlay,
+        );
+        this.props.onAudioCanPlay = null;
+      }
+      this.props.observer?.disconnect();
+      this.props.observer = null;
+      this.props.visualizerInstance?.destroy();
+      this.props.visualizerInstance = null;
+      document.querySelector('#visualizer')?.remove();
     },
   },
 });
