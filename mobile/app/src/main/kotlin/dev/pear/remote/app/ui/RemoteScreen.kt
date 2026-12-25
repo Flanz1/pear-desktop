@@ -59,6 +59,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.pear.remote.app.R
 import dev.pear.remote.client.ConnectionStatus
 import dev.pear.remote.client.PlayerSnapshot
@@ -272,12 +275,16 @@ fun StatusBanner(st: ConnectionStatus, vm: RemoteViewModel) {
 private fun SeekBar(s: PlayerSnapshot, vm: RemoteViewModel) {
     val duration = s.state.track?.durationSeconds ?: return
     var now by remember { mutableLongStateOf(System.nanoTime()) }
-    LaunchedEffect(s) {
-        while (s.state.playback.status == PlaybackStatus.PLAYING) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(s, lifecycleOwner) {
+        // Not while the app is in the background: `delay` would keep ticking there.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (s.state.playback.status == PlaybackStatus.PLAYING) {
+                now = System.nanoTime()
+                delay(500)
+            }
             now = System.nanoTime()
-            delay(500)
         }
-        now = System.nanoTime()
     }
     var dragging by remember { mutableStateOf(false) }
     var dragValue by remember { mutableFloatStateOf(0f) }

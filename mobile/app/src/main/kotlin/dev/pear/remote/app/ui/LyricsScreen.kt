@@ -61,6 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +95,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import dev.pear.remote.app.R
 import dev.pear.remote.client.PlayerSnapshot
 import dev.pear.remote.protocol.LyricsLine
@@ -323,15 +327,21 @@ private fun SyncedLyricsView(
     val isPlaying = snap.state.playback.status == PlaybackStatus.PLAYING
 
     var now by remember { mutableLongStateOf(System.nanoTime()) }
-    LaunchedEffect(snap) {
-        while (snap.state.playback.status == PlaybackStatus.PLAYING) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(snap, lifecycleOwner) {
+        // Not while the app is in the background: `delay` would keep ticking there.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (snap.state.playback.status == PlaybackStatus.PLAYING) {
+                now = System.nanoTime()
+                delay(150)
+            }
             now = System.nanoTime()
-            delay(150)
         }
-        now = System.nanoTime()
     }
-    val pos = snap.positionAt(now)
-    val activeIndex = activeLyricIndex(lines, pos)
+    // Derived, so a tick recomposes the list only when the active line changes.
+    val activeIndex by remember(snap, lines) {
+        derivedStateOf { activeLyricIndex(lines, snap.positionAt(now)) }
+    }
 
     LaunchedEffect(listState) {
         listState.interactionSource.interactions.collect { interaction ->
@@ -529,7 +539,7 @@ private fun SyncedLyricRow(
 private fun InstrumentalDots(active: Boolean, color: Color) {
     if (active) {
         val transition = rememberInfiniteTransition(label = "instrumental-dots")
-        val phase by transition.animateFloat(
+        val phase = transition.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -546,11 +556,12 @@ private fun InstrumentalDots(active: Boolean, color: Color) {
                 .semantics(mergeDescendants = true) { contentDescription = "…" },
         ) {
             for (i in 0..2) {
-                val wave = (sin(phase - i * 0.9f) + 1f) / 2f
                 Box(
                     modifier = Modifier
                         .size(9.dp)
                         .graphicsLayer {
+                            // Read here, not in composition: frames only update the layer.
+                            val wave = (sin(phase.value - i * 0.9f) + 1f) / 2f
                             val s = 0.72f + 0.43f * wave
                             scaleX = s
                             scaleY = s
