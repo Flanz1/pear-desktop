@@ -1,8 +1,15 @@
 name: reviewdog
 
-on: [pull_request_target]
+# oxlint only reads src/, so other PRs have nothing to lint.
+on:
+  pull_request_target:
+    paths: ['src/**']
 
 permissions: {}
+
+concurrency:
+  group: reviewdog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 env:
   NODE_VERSION: "24.x"
