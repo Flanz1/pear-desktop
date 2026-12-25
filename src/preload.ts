@@ -38,8 +38,9 @@ new MutationObserver((mutations, observer) => {
   }
 }).observe(document, { subtree: true, childList: true });
 
-loadI18n().then(async () => {
-  await setLanguage(config.get('options.language') ?? 'en');
+const language = config.get('options.language') ?? 'en';
+loadI18n(language).then(async () => {
+  await setLanguage(language);
   await loadAllPreloadPlugins();
 });
 
