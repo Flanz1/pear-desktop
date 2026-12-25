@@ -12,7 +12,9 @@ const interval = 2; // Ms
 const history = 10;
 const speakingHistory = Array.from({ length: history }).fill(0) as number[];
 
-let playOrSeekHandler: (() => void) | undefined;
+// Stops the analyser loop of the current track. `peard:audio-can-play` fires for
+// every track, so without this each song would leave another 2 ms loop running.
+let stopAnalysing: (() => void) | undefined;
 
 const getMaxVolume = (
   analyser: AnalyserNode,
@@ -31,6 +33,8 @@ const getMaxVolume = (
 };
 
 const audioCanPlayListener = (e: CustomEvent<Compressor>) => {
+  stopAnalysing?.();
+
   const video = document.querySelector('video');
   const { audioContext } = e.detail;
   const sourceNode = e.detail.audioSource;
@@ -44,8 +48,9 @@ const audioCanPlayListener = (e: CustomEvent<Compressor>) => {
 
   sourceNode.connect(analyser);
 
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const looper = () => {
-    setTimeout(() => {
+    timer = setTimeout(() => {
       const currentVolume = getMaxVolume(analyser, fftBins);
 
       let history = 0;
@@ -104,13 +109,23 @@ const audioCanPlayListener = (e: CustomEvent<Compressor>) => {
     }
   };
 
-  playOrSeekHandler = () => {
+  const playOrSeekHandler = () => {
     hasAudioStarted = false;
     skipSilence();
   };
 
   video?.addEventListener('play', playOrSeekHandler);
   video?.addEventListener('seeked', playOrSeekHandler);
+
+  stopAnalysing = () => {
+    clearTimeout(timer);
+    try {
+      sourceNode.disconnect(analyser);
+    } catch {}
+    video?.removeEventListener('play', playOrSeekHandler);
+    video?.removeEventListener('seeked', playOrSeekHandler);
+    stopAnalysing = undefined;
+  };
 };
 
 export const onRendererLoad = async ({
@@ -125,10 +140,5 @@ export const onRendererLoad = async ({
 
 export const onRendererUnload = () => {
   document.removeEventListener('peard:audio-can-play', audioCanPlayListener);
-
-  if (playOrSeekHandler) {
-    const video = document.querySelector('video');
-    video?.removeEventListener('play', playOrSeekHandler);
-    video?.removeEventListener('seeked', playOrSeekHandler);
-  }
+  stopAnalysing?.();
 };
