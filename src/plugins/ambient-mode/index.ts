@@ -174,18 +174,28 @@ export default createPlugin({
           canvasInterval = null;
           settleTimeout = null;
         };
+        // YouTube Music replaces the page's timer functions, and clearing a
+        // timer doesn't always stop it. So each timer checks that it is still
+        // the current one.
         const startSync = () => {
           stopSync();
-          canvasInterval = setInterval(
-            onSync,
+          const interval = setInterval(
+            () => {
+              if (canvasInterval === interval) onSync();
+              else clearInterval(interval);
+            },
             Math.max(1, Math.ceil(1000 / this.buffer)),
           );
+          canvasInterval = interval;
         };
         // While paused the frame doesn't change: draw only until the blend
         // towards it has settled, then stop.
         const settle = () => {
           startSync();
-          settleTimeout = setTimeout(stopSync, this.interpolationTime * 2);
+          const timeout = setTimeout(() => {
+            if (settleTimeout === timeout) stopSync();
+          }, this.interpolationTime * 2);
+          settleTimeout = timeout;
         };
         const onSeeked = () => {
           if (video.paused) settle();
@@ -268,7 +278,11 @@ export default createPlugin({
         this.observer.observe(playerPage, { attributes: true });
 
         /* fallback ticker for when the observer isn't triggered */
-        this.interval = setInterval(injectBlurElement, 1000);
+        const interval = setInterval(() => {
+          if (this.interval === interval) injectBlurElement();
+          else clearInterval(interval);
+        }, 1000);
+        this.interval = interval;
       }
     },
     onConfigChange(newConfig) {
@@ -289,6 +303,11 @@ export default createPlugin({
       this.unregister?.();
       this.unregister = null;
       if (this.interval) clearInterval(this.interval);
+      this.interval = null;
+      // so that enabling the plugin again injects the effect at once
+      this.lastMediaType = null;
+      this.lastVideoSource = null;
+      this.lastImageSource = null;
     },
   },
 });
