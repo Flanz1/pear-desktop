@@ -16,6 +16,13 @@ extraMetadata:
   name: pear-desktop-dev
   productName: Pear Desktop Dev
 publish: null
+# Short-lived test installers: build fast rather than small. The xz default took
+# most of the Linux packaging time. (Windows: see ELECTRON_BUILDER_COMPRESSION_LEVEL
+# in the workflows; electron-builder has no config key for the 7z level.)
+deb:
+  compression: gz
+rpm:
+  compression: gzip
 win:
   icon: assets/generated/icons/win/icon.ico
   target:

@@ -106,6 +106,9 @@ jobs:
       - name: Build on Windows
         if: startsWith(matrix.os, 'windows')
         shell: bash
+        env:
+          # Test installers: fast 7z level instead of the default 9.
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: 1
         run: |
           # Explicit targets: nsis-web (the stable config's default) needs a publish URL.
           pnpm clean

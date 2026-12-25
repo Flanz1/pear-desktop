@@ -106,6 +106,9 @@ jobs:
       - name: Package test build on Windows
         if: startsWith(matrix.os, 'windows') && (github.repository != 'pear-devs/pear-desktop' || github.event_name == 'pull_request')
         shell: bash
+        env:
+          # Test installers: fast 7z level instead of the default 9.
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: 1
         run: |
           pnpm electron-builder --win nsis portable --x64 -p never --config electron-builder.dev.yml
 
@@ -119,6 +122,8 @@ jobs:
             pack/*.AppImage
             pack/*.rpm
             pack/*.deb
+          # Installers are already compressed.
+          compression-level: 0
           retention-days: 7
           if-no-files-found: error
 
