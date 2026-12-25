@@ -46,8 +46,11 @@ export interface SongInfo {
 }
 
 // Grab the native image using the src
-export const getImage = async (src: string): Promise<Electron.NativeImage> => {
-  const result = await net.fetch(src);
+export const getImage = async (
+  src: string,
+  response?: Response,
+): Promise<Electron.NativeImage> => {
+  const result = response ?? (await net.fetch(src));
   const output = nativeImage.createFromBuffer(
     Buffer.from(await result.arrayBuffer()),
   );
@@ -154,16 +157,24 @@ const handleData = async (
     const thumbnails = videoDetails.thumbnail?.thumbnails;
     songInfo.imageSrc = thumbnails?.at(-1)?.url?.split('?')?.at(0);
 
-    if (
-      songInfo.imageSrc &&
-      !(await net.fetch(songInfo.imageSrc, { method: 'HEAD' })).ok
-    ) {
-      songInfo.imageSrc = thumbnails.at(-1)?.url;
+    if (songInfo.imageSrc) {
+      let response: Response | undefined = await net.fetch(songInfo.imageSrc);
+      if (!response.ok) {
+        await response.body?.cancel();
+        songInfo.imageSrc = thumbnails.at(-1)?.url;
+        response = undefined;
+      }
+      if (songInfo.imageSrc) {
+        songInfo.image = await getImage(songInfo.imageSrc, response);
+      }
     }
 
-    if (songInfo.imageSrc) songInfo.image = await getImage(songInfo.imageSrc);
-
-    win.webContents.send('peard:update-song-info', songInfo);
+    // `image` is only used in the main process. Electron would copy it to the
+    // renderer as an uncompressed bitmap (over 1 MB) for every song.
+    win.webContents.send('peard:update-song-info', {
+      ...songInfo,
+      image: undefined,
+    });
   }
 
   return songInfo;
