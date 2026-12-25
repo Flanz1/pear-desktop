@@ -4,12 +4,11 @@ import { sify, tify } from 'chinese-conv';
 import { romanize as esHangulRomanize } from 'es-hangul';
 import hanja from 'hanja';
 import Kuroshiro from 'kuroshiro';
-import KuromojiAnalyzer from 'kuroshiro-analyzer-kuromoji';
-import lazyVar from 'lazy-var';
 import { pinyin } from 'pinyin-pro';
 import { render } from 'solid-js/web';
 import { detect } from 'tinyld';
 
+import { getKuroshiro } from '@/utils/kuroshiro';
 import { waitForElement } from '@/utils/wait-for-element';
 
 import { LyricsRenderer, setIsVisible } from './renderer';
@@ -146,16 +145,6 @@ const shinjitai = [
 ].map((codePoint) => String.fromCodePoint(codePoint));
 const shinjitaiRegex = new RegExp(`[${shinjitai.join('')}]`);
 
-const kuroshiro = lazyVar.lazy(async () => {
-  const _kuroshiro = new Kuroshiro();
-  await _kuroshiro.init(
-    new KuromojiAnalyzer({
-      dictPath: 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/',
-    }),
-  );
-  return _kuroshiro;
-});
-
 const hasJapanese = (lines: string[]) =>
   lines.some(
     (line) => Kuroshiro.Util.hasKana(line) || shinjitaiRegex.test(line),
@@ -179,7 +168,7 @@ const hasHindi = (lines: string[]) =>
   lines.some((line) => /[\u0900-\u097F]+/.test(line));
 
 export const romanizeJapanese = async (line: string) =>
-  (await kuroshiro.get()).convert(line, {
+  (await getKuroshiro()).convert(line, {
     to: 'romaji',
     mode: 'spaced',
   }) ?? line;

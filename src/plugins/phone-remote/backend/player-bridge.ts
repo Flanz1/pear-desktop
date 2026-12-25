@@ -3,7 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { type BrowserWindow, ipcMain, type IpcMainEvent } from 'electron';
 
 import { getSongControls } from '@/providers/song-controls';
-import { registerCallback, type SongInfo } from '@/providers/song-info';
+import {
+  registerCallback,
+  type SongInfo,
+  SongInfoEvent,
+} from '@/providers/song-info';
 
 import { PlayerStateTracker } from './player-state.ts';
 
@@ -26,9 +30,14 @@ let lastSongInfo: SongInfo | null = null;
 const ensureSongInfoCallback = () => {
   if (songInfoRegistered) return;
   songInfoRegistered = true;
-  registerCallback((info) => {
+  registerCallback((info, event) => {
+    const isNewTrack = lastSongInfo?.videoId !== info.videoId;
     lastSongInfo = info;
-    activeHandler?.(info);
+    // Position ticks (about one per second) don't change the track. The first
+    // one still counts: it is how a plugin enabled mid-song learns the track.
+    if (event !== SongInfoEvent.TimeChanged || isNewTrack) {
+      activeHandler?.(info);
+    }
   });
 };
 

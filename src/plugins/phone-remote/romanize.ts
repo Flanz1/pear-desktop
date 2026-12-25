@@ -12,9 +12,10 @@ import Sanscript from '@indic-transliteration/sanscript';
 import { romanize as esHangulRomanize } from 'es-hangul';
 import hanja from 'hanja';
 import Kuroshiro from 'kuroshiro';
-import KuromojiAnalyzer from 'kuroshiro-analyzer-kuromoji';
 import { pinyin } from 'pinyin-pro';
 import { detect } from 'tinyld';
+
+import { getKuroshiro } from '@/utils/kuroshiro';
 
 import {
   canonicalizeRomanized,
@@ -29,37 +30,28 @@ import {
   romanizeBasicScripts,
 } from './backend/romanize-core';
 
-const KUROMOJI_DICT_URL = 'https://cdn.jsdelivr.net/npm/kuromoji@0.1.2/dict/';
+type JapaneseRomanizer = (line: string) => Promise<string>;
 
-let kuroshiroPromise: Promise<Kuroshiro> | null = null;
+/**
+ * Asks for the analyzer at most once, so when the dictionary can't be loaded a
+ * song costs one failed download instead of one per line.
+ */
+const createJapaneseRomanizer = (): JapaneseRomanizer => {
+  let analyzer: Promise<Kuroshiro | null> | null = null;
 
-const getKuroshiro = (): Promise<Kuroshiro> => {
-  if (!kuroshiroPromise) {
-    const instance = new Kuroshiro();
-    kuroshiroPromise = instance
-      .init(new KuromojiAnalyzer({ dictPath: KUROMOJI_DICT_URL }))
-      .then(() => instance)
-      .catch((err: unknown) => {
-        // Allow retry on a future request if the CDN was temporarily unreachable.
-        kuroshiroPromise = null;
-        throw err;
-      });
-  }
-  return kuroshiroPromise;
-};
-
-const romanizeJapanese = async (line: string): Promise<string> => {
-  try {
-    const k = await getKuroshiro();
-    return await k.convert(line, { to: 'romaji', mode: 'spaced' });
-  } catch {
+  return async (line) => {
+    try {
+      analyzer ??= getKuroshiro().catch(() => null);
+      const k = await analyzer;
+      if (k) return await k.convert(line, { to: 'romaji', mode: 'spaced' });
+    } catch {}
     // Offline fallback: convert Hiragana/Katakana locally even without the Kuromoji dict.
     try {
       return Kuroshiro.Util.kanaToRomaji(line, 'hepburn');
     } catch {
       return line;
     }
-  }
+  };
 };
 
 const romanizeKorean = (line: string): string => {
@@ -140,6 +132,7 @@ const detectSongCjkHint = (lines: readonly string[]): SongCjkHint => {
 const romanizeLine = async (
   raw: string,
   cjkHint: SongCjkHint,
+  romanizeJapanese: JapaneseRomanizer,
 ): Promise<string> => {
   if (!raw.trim() || !hasRomanizableScript([raw])) return raw;
 
@@ -176,9 +169,10 @@ export const romanizeLines = async (
     return [...lines];
   }
   const cjkHint = detectSongCjkHint(lines);
+  const romanizeJapanese = createJapaneseRomanizer();
   const result: string[] = [];
   for (const line of lines) {
-    result.push(await romanizeLine(line, cjkHint));
+    result.push(await romanizeLine(line, cjkHint, romanizeJapanese));
   }
   return result;
 };
