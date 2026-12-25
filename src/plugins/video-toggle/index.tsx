@@ -23,6 +23,7 @@ export default createPlugin({
   name: () => t('plugins.video-toggle.name'),
   description: () => t('plugins.video-toggle.description'),
   restartNeeded: true,
+  // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- false positive: the plugin's types are inferred from it
   config: {
     enabled: false,
     hideVideo: false,
@@ -160,7 +161,7 @@ export default createPlugin({
       const moveVolumeHud = (await window.mainConfig.plugins.isEnabled(
         'precise-volume',
       ))
-        ? (preciseVolumeMoveVolumeHud as (_: boolean) => void)
+        ? preciseVolumeMoveVolumeHud
         : () => {};
 
       const player = document.querySelector<
@@ -199,10 +200,12 @@ export default createPlugin({
       };
 
       const setVideoState = (showVideo: boolean) => {
-        if (this.config) {
+        // Runs for every audio-only track, and writing the config is a
+        // synchronous file write: only do it when the value changes.
+        if (this.config && this.config.hideVideo !== !showVideo) {
           this.config.hideVideo = !showVideo;
+          window.mainConfig.plugins.setOptions('video-toggle', this.config);
         }
-        window.mainConfig.plugins.setOptions('video-toggle', this.config);
 
         const checkbox = document.querySelector<HTMLInputElement>(
           '.video-switch-button-checkbox',
