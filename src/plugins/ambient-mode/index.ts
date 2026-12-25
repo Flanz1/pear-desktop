@@ -192,12 +192,19 @@ export default createPlugin({
           stopSync();
           const id = syncId;
           const delay = Math.max(1, Math.ceil(1000 / this.buffer));
+          let due = performance.now();
+          // Timeouts fire late, so aim at fixed times to keep the frame rate.
+          const scheduleTick = () => {
+            const now = performance.now();
+            due = Math.max(due + delay, now);
+            syncTimeout = setTimeout(tick, due - now);
+          };
           const tick = () => {
             if (syncId !== id) return;
-            syncTimeout = setTimeout(tick, delay);
+            scheduleTick();
             onSync();
           };
-          syncTimeout = setTimeout(tick, delay);
+          scheduleTick();
         };
         // While paused the frame doesn't change: draw only until the blend
         // towards it has settled, then stop.
