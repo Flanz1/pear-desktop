@@ -36,14 +36,20 @@ export default createPlugin({
 
     unregister: null as (() => void) | null,
     update: null as (() => void) | null,
-    interval: null as NodeJS.Timeout | null,
+    ticker: null as NodeJS.Timeout | null,
+    /** Changes on every start and stop, so older runs know they are over. */
+    runId: 0,
     observer: null as MutationObserver | null,
     lastMediaType: null as 'video' | 'image' | null,
     lastVideoSource: null as string | null,
     lastImageSource: null as string | null,
 
     async start({ getConfig }) {
+      const runId = ++this.runId;
+
       const config = await getConfig();
+      if (this.runId !== runId) return;
+
       this.interpolationTime = config.interpolationTime;
       this.buffer = config.buffer;
       this.qualityRatio = config.quality;
@@ -60,6 +66,7 @@ export default createPlugin({
       const video = await waitForElement<HTMLVideoElement>(
         '.html5-video-container > video',
       );
+      if (this.runId !== runId) return;
 
       const videoWrapper = document.querySelector(
         '#song-video > .player-wrapper',
@@ -165,37 +172,41 @@ export default createPlugin({
         this.update();
 
         /* hooking */
-        let canvasInterval: NodeJS.Timeout | null = null;
+        let syncTimeout: NodeJS.Timeout | null = null;
         let settleTimeout: NodeJS.Timeout | null = null;
+        let syncId = 0;
 
         const stopSync = () => {
-          if (canvasInterval) clearInterval(canvasInterval);
+          syncId++;
+          if (syncTimeout) clearTimeout(syncTimeout);
           if (settleTimeout) clearTimeout(settleTimeout);
-          canvasInterval = null;
+          if (typeof lastEffectWorkId === 'number')
+            cancelAnimationFrame(lastEffectWorkId);
+          syncTimeout = null;
           settleTimeout = null;
+          lastEffectWorkId = null;
         };
-        // YouTube Music replaces the page's timer functions, and clearing a
-        // timer doesn't always stop it. So each timer checks that it is still
-        // the current one.
+        // Not setInterval: YouTube Music replaces the page's timer functions,
+        // and its clearInterval doesn't always stop the interval.
         const startSync = () => {
           stopSync();
-          const interval = setInterval(
-            () => {
-              if (canvasInterval === interval) onSync();
-              else clearInterval(interval);
-            },
-            Math.max(1, Math.ceil(1000 / this.buffer)),
-          );
-          canvasInterval = interval;
+          const id = syncId;
+          const delay = Math.max(1, Math.ceil(1000 / this.buffer));
+          const tick = () => {
+            if (syncId !== id) return;
+            syncTimeout = setTimeout(tick, delay);
+            onSync();
+          };
+          syncTimeout = setTimeout(tick, delay);
         };
         // While paused the frame doesn't change: draw only until the blend
         // towards it has settled, then stop.
         const settle = () => {
           startSync();
-          const timeout = setTimeout(() => {
-            if (settleTimeout === timeout) stopSync();
+          const id = syncId;
+          settleTimeout = setTimeout(() => {
+            if (syncId === id) stopSync();
           }, this.interpolationTime * 2);
-          settleTimeout = timeout;
         };
         const onSeeked = () => {
           if (video.paused) settle();
@@ -278,11 +289,12 @@ export default createPlugin({
         this.observer.observe(playerPage, { attributes: true });
 
         /* fallback ticker for when the observer isn't triggered */
-        const interval = setInterval(() => {
-          if (this.interval === interval) injectBlurElement();
-          else clearInterval(interval);
-        }, 1000);
-        this.interval = interval;
+        const tick = () => {
+          if (this.runId !== runId) return;
+          this.ticker = setTimeout(tick, 1000);
+          injectBlurElement();
+        };
+        this.ticker = setTimeout(tick, 1000);
       }
     },
     onConfigChange(newConfig) {
@@ -297,13 +309,14 @@ export default createPlugin({
       this.update?.();
     },
     stop() {
+      this.runId++;
       this.update = null;
       this.observer?.disconnect();
       this.observer = null;
       this.unregister?.();
       this.unregister = null;
-      if (this.interval) clearInterval(this.interval);
-      this.interval = null;
+      if (this.ticker) clearTimeout(this.ticker);
+      this.ticker = null;
       // so that enabling the plugin again injects the effect at once
       this.lastMediaType = null;
       this.lastVideoSource = null;

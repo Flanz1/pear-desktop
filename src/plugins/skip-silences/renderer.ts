@@ -16,6 +16,9 @@ const speakingHistory = Array.from({ length: history }).fill(0) as number[];
 // every track, so without this each song would leave another 2 ms loop running.
 let stopAnalysing: (() => void) | undefined;
 
+// Changes on every load and unload, so an older load knows it is over.
+let runId = 0;
+
 const getMaxVolume = (
   analyser: AnalyserNode,
   fftBins: Float32Array<ArrayBuffer>,
@@ -48,9 +51,12 @@ const audioCanPlayListener = (e: CustomEvent<Compressor>) => {
 
   sourceNode.connect(analyser);
 
+  let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const looper = () => {
     timer = setTimeout(() => {
+      if (stopped) return;
+
       const currentVolume = getMaxVolume(analyser, fftBins);
 
       let history = 0;
@@ -118,6 +124,7 @@ const audioCanPlayListener = (e: CustomEvent<Compressor>) => {
   video?.addEventListener('seeked', playOrSeekHandler);
 
   stopAnalysing = () => {
+    stopped = true;
     clearTimeout(timer);
     try {
       sourceNode.disconnect(analyser);
@@ -131,7 +138,10 @@ const audioCanPlayListener = (e: CustomEvent<Compressor>) => {
 export const onRendererLoad = async ({
   getConfig,
 }: RendererContext<SkipSilencesPluginConfig>) => {
-  config = await getConfig();
+  const id = ++runId;
+  const loadedConfig = await getConfig();
+  if (runId !== id) return;
+  config = loadedConfig;
 
   document.addEventListener('peard:audio-can-play', audioCanPlayListener, {
     passive: true,
@@ -139,6 +149,7 @@ export const onRendererLoad = async ({
 };
 
 export const onRendererUnload = () => {
+  runId++;
   document.removeEventListener('peard:audio-can-play', audioCanPlayListener);
   stopAnalysing?.();
 };
