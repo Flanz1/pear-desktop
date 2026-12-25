@@ -19,6 +19,7 @@ export default createPlugin<
     observer?: MutationObserver;
     loadObserver?: MutationObserver;
     changeObserver?: MutationObserver;
+    disposeButtons?: () => void;
     waiting: boolean;
     onPageChange(): void;
     loadFullList: (event: MouseEvent) => void;
@@ -57,6 +58,39 @@ export default createPlugin<
       const continuations = await waitForElement<HTMLElement>('#continuations');
       this.waiting = false;
 
+      //Finds the playlist
+      const playlist =
+        document.querySelector('ytmusic-playlist-shelf-renderer') ??
+        document.querySelector(':nth-last-child(1 of ytmusic-shelf-renderer)');
+
+      if (!playlist) {
+        return;
+      }
+
+      // Adds an observer for every button, so it gets updated when one is clicked
+      this.changeObserver?.disconnect();
+
+      this.changeObserver = new MutationObserver(() => {
+        this.stop();
+        this.start();
+      });
+      const allButtons = playlist.querySelectorAll(
+        'yt-button-shape.ytmusic-like-button-renderer',
+      );
+      for (const btn of allButtons) {
+        this.changeObserver.observe(btn, {
+          attributes: true,
+          childList: false,
+          subtree: false,
+        });
+      }
+
+      // Runs for every mutation batch of the page, but the buttons are only
+      // added once: don't build and count them just to throw them away.
+      const menuParent =
+        document.querySelector('#action-buttons')?.parentElement;
+      if (!menuParent || document.querySelector('.like-menu')) return;
+
       const [showUnDislike, setShowUnDislike] = createSignal(true);
       const [showDislike, setShowDislike] = createSignal(true);
       const [showLike, setShowLike] = createSignal(true);
@@ -75,7 +109,8 @@ export default createPlugin<
       buttonContainer.style.display = 'flex';
       buttonContainer.style.flexDirection = 'row';
 
-      render(
+      this.disposeButtons?.();
+      this.disposeButtons = render(
         () => (
           <>
             <Show when={showUnDislike()}>
@@ -107,32 +142,6 @@ export default createPlugin<
         buttonContainer,
       );
 
-      //Finds the playlist
-      const playlist =
-        document.querySelector('ytmusic-playlist-shelf-renderer') ??
-        document.querySelector(':nth-last-child(1 of ytmusic-shelf-renderer)');
-
-      if (!playlist) {
-        return;
-      }
-
-      // Adds an observer for every button, so it gets updated when one is clicked
-      this.changeObserver?.disconnect();
-
-      this.changeObserver = new MutationObserver(() => {
-        this.stop();
-        this.start();
-      });
-      const allButtons = playlist.querySelectorAll(
-        'yt-button-shape.ytmusic-like-button-renderer',
-      );
-      for (const btn of allButtons) {
-        this.changeObserver.observe(btn, {
-          attributes: true,
-          childList: false,
-          subtree: false,
-        });
-      }
       //Determine if button is needed and colors the percentage
       const listsLength = playlist.querySelectorAll(
         '#button-shape-dislike > button',
@@ -191,20 +200,17 @@ export default createPlugin<
           }
         }
       }
-      const menuParent =
-        document.querySelector('#action-buttons')?.parentElement;
-      if (menuParent && !document.querySelector('.like-menu')) {
-        const menu = document.createElement('div');
-        menu.id = 'ytmd-album-action-buttons';
-        menu.className =
-          'action-buttons style-scope ytmusic-responsive-header-renderer';
 
-        menuParent.insertBefore(
-          menu,
-          menuParent.children[menuParent.children.length - 1],
-        );
-        menu.appendChild(buttonContainer);
-      }
+      const menu = document.createElement('div');
+      menu.id = 'ytmd-album-action-buttons';
+      menu.className =
+        'action-buttons style-scope ytmusic-responsive-header-renderer';
+
+      menuParent.insertBefore(
+        menu,
+        menuParent.children[menuParent.children.length - 1],
+      );
+      menu.appendChild(buttonContainer);
     },
     loadFullList(event: MouseEvent) {
       if (event.target instanceof Element) {
@@ -265,6 +271,8 @@ export default createPlugin<
       for (const button of document.querySelectorAll('.like-menu')) {
         button.remove();
       }
+      this.disposeButtons?.();
+      this.disposeButtons = undefined;
     },
   },
 });
