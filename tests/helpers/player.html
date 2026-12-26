@@ -1,0 +1,123 @@
+<!doctype html>
+<!--
+  Offline stand-in for the music page: the parts of it that plugins look for,
+  around a real video element. Add what your plugin needs; a missing player
+  method shows up as a [pageerror] in the logs.
+-->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Test player</title>
+    <style>
+      body { margin: 0; background: #000; color: #fff; }
+      video { width: 480px; height: 270px; }
+    </style>
+  </head>
+  <body>
+    <ytmusic-app>
+      <div id="layout" player-page-open>
+        <ytmusic-player-page id="player-page">
+          <ytmusic-player id="player">
+            <ytmusic-av-toggle></ytmusic-av-toggle>
+            <div id="song-image" style="display: none">
+              <yt-img-shadow><img id="img" class="style-scope yt-img-shadow" /></yt-img-shadow>
+            </div>
+            <div id="song-video" class="ytmusic-player">
+              <div class="player-wrapper">
+                <div id="movie_player" class="html5-video-player">
+                  <div class="html5-video-container"><video></video></div>
+                </div>
+              </div>
+            </div>
+          </ytmusic-player>
+          <div id="queue"></div>
+        </ytmusic-player-page>
+        <ytmusic-player-bar>
+          <tp-yt-paper-slider id="progress-bar"></tp-yt-paper-slider>
+          <span class="time-info"></span>
+          <button class="previous-button ytmusic-player-bar">Previous</button>
+          <button class="next-button ytmusic-player-bar">Next</button>
+          <div id="like-button-renderer"></div>
+          <div id="right-controls"><button class="repeat">Repeat</button></div>
+        </ytmusic-player-bar>
+      </div>
+    </ytmusic-app>
+    <script>
+      const player = document.querySelector('#movie_player');
+      const video = document.querySelector('video');
+      const listeners = new Map();
+      let song = 0;
+      let media;
+
+      const details = () => ({ video_id: `test-song-${song}`, title: `Test song ${song}`, author: 'Test artist' });
+
+      const load = async (index) => {
+        song = index;
+        media ??= fetch('/song.webm').then((response) => response.blob());
+        // Every song has its own source URL, as on the real page.
+        const url = URL.createObjectURL(await media);
+        URL.revokeObjectURL(video.src);
+        video.src = url;
+        await new Promise((resolve) => {
+          video.addEventListener('loadedmetadata', resolve, { once: true });
+        });
+        const { video_id: videoId, title, author } = details();
+        for (const name of ['dataloaded', 'dataupdated']) {
+          for (const listener of listeners.get('videodatachange') ?? []) {
+            listener(name, { videoId, title, author });
+          }
+        }
+        await video.play();
+      };
+
+      Object.assign(player, {
+        addEventListener: (type, listener) => {
+          listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+        },
+        removeEventListener: (type, listener) => {
+          listeners.set(type, (listeners.get(type) ?? []).filter((it) => it !== listener));
+        },
+        playVideo: () => void video.play(),
+        pauseVideo: () => video.pause(),
+        seekTo: (seconds) => { video.currentTime = seconds; },
+        seekBy: (seconds) => { video.currentTime += seconds; },
+        nextVideo: () => void load(song + 1),
+        previousVideo: () => void load(Math.max(1, song - 1)),
+        getPlayerState: () => (video.ended ? 0 : video.paused ? 2 : 1),
+        getCurrentTime: () => video.currentTime,
+        getDuration: () => video.duration || 0,
+        getVolume: () => Math.round(video.volume * 100),
+        setVolume: (volume) => { video.volume = volume / 100; },
+        isMuted: () => video.muted,
+        mute: () => { video.muted = true; },
+        unMute: () => { video.muted = false; },
+        getVideoData: details,
+        getWatchNextResponse: () => ({}),
+        getPlayerResponse: () => {
+          const { video_id: videoId, title, author } = details();
+          return {
+            videoDetails: { videoId, title, author, musicVideoType: 'MUSIC_VIDEO_TYPE_OMV', lengthSeconds: String(Math.round(video.duration || 0)), thumbnail: { thumbnails: [] } },
+            microformat: { microformatDataRenderer: { urlCanonical: location.href, linkAlternates: [] } },
+          };
+        },
+      });
+      const getState = () => ({ queue: { repeatMode: 'NONE' } });
+      document.querySelector('ytmusic-player-bar').getState = getState;
+      document.querySelector('.repeat').__dataHost = { getState };
+
+      // The app looks for the player when elements change, which on the real page
+      // happens all the time. The time label keeps doing that here.
+      const progress = document.querySelector('#progress-bar');
+      video.addEventListener('timeupdate', () => {
+        const seconds = Math.floor(video.currentTime);
+        progress.value = seconds;
+        progress.setAttribute('value', seconds);
+        document.querySelector('.time-info').textContent = `${seconds}`;
+      });
+      video.addEventListener('ended', () => player.nextVideo());
+      document.querySelector('.next-button').addEventListener('click', () => player.nextVideo());
+      document.querySelector('.previous-button').addEventListener('click', () => player.previousVideo());
+      load(1);
+    </script>
+  </body>
+</html>
