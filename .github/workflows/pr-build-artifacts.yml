@@ -96,24 +96,7 @@ jobs:
         run: |
           pnpm clean
           pnpm build
-          # Unpack once, then package the three formats in parallel from the same
-          # unpacked app (fpm for rpm and deb dominated the serial build).
-          pnpm electron-builder --linux dir --${{ matrix.arch }} -p never
-          unpacked=pack/linux-unpacked
-          [ "${{ matrix.arch }}" = arm64 ] && unpacked=pack/linux-arm64-unpacked
-          pids=()
-          for target in AppImage deb rpm; do
-            pnpm electron-builder --prepackaged "$unpacked" --linux "$target" --${{ matrix.arch }} -p never > "pack-$target.log" 2>&1 &
-            pids+=($!)
-          done
-          status=0
-          for i in "${!pids[@]}"; do
-            wait "${pids[$i]}" || status=1
-          done
-          for target in AppImage deb rpm; do
-            echo "::group::electron-builder $target"; cat "pack-$target.log"; echo "::endgroup::"
-          done
-          exit $status
+          pnpm electron-builder --linux AppImage deb rpm --${{ matrix.arch }} -p never
 
       # PR builds are a side-by-side test variant ("Pear Desktop Dev", see
       # electron-builder.dev.yml) so installing or running one cannot replace
