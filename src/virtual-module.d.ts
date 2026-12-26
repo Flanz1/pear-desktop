@@ -15,5 +15,8 @@ declare module 'virtual:plugins' {
 declare module 'virtual:i18n' {
   import type { LanguageResources } from '@/i18n/resources/@types';
 
-  export const languageResources: () => Promise<LanguageResources>;
+  /** Loads the given locales, or all of them when `names` is omitted. */
+  export const languageResources: (
+    names?: readonly string[],
+  ) => Promise<LanguageResources>;
 }

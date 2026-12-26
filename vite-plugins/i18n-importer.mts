@@ -24,8 +24,8 @@ export const i18nImporter = () => {
   const src = globalProject.createSourceFile(
     'vm:i18n',
     (writer) => {
-      writer.writeLine('export const languageResources = async () => {');
-      writer.writeLine('  const entries = await Promise.all([');
+      // One lazy loader per locale, so that callers can load only what they use.
+      writer.writeLine('const loaders = {');
       for (const { name, path } of plugins) {
         const absolutePath = resolve(srcPath, '..', path).replace(
           /\\/g,
@@ -33,11 +33,23 @@ export const i18nImporter = () => {
         );
 
         writer.writeLine(
-          `    import('${absolutePath}').then((mod) => ({ "${name}": { translation: mod.default } })),`,
+          `  "${name}": () => import('${absolutePath}'),`,
         );
       }
-      writer.writeLine('  ]);');
-      writer.writeLine('  return Object.assign({}, ...entries);');
+      writer.writeLine('};');
+      writer.writeLine('export const languageResources = async (names) => {');
+      writer.writeLine('  const wanted = Object.keys(loaders).filter(');
+      writer.writeLine('    (name) => !names || names.includes(name),');
+      writer.writeLine('  );');
+      writer.writeLine('  const entries = await Promise.all(');
+      writer.writeLine('    wanted.map(async (name) => [');
+      writer.writeLine('      name,');
+      writer.writeLine(
+        '      { translation: (await loaders[name]()).default },',
+      );
+      writer.writeLine('    ]),');
+      writer.writeLine('  );');
+      writer.writeLine('  return Object.fromEntries(entries);');
       writer.writeLine('};');
       writer.blankLine();
     },

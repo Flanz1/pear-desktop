@@ -36,13 +36,20 @@ export default createPlugin({
 
     unregister: null as (() => void) | null,
     update: null as (() => void) | null,
-    interval: null as NodeJS.Timeout | null,
+    ticker: null as NodeJS.Timeout | null,
+    /** Changes on every start and stop, so older runs know they are over. */
+    runId: 0,
+    observer: null as MutationObserver | null,
     lastMediaType: null as 'video' | 'image' | null,
     lastVideoSource: null as string | null,
     lastImageSource: null as string | null,
 
     async start({ getConfig }) {
+      const runId = ++this.runId;
+
       const config = await getConfig();
+      if (this.runId !== runId) return;
+
       this.interpolationTime = config.interpolationTime;
       this.buffer = config.buffer;
       this.qualityRatio = config.quality;
@@ -59,6 +66,7 @@ export default createPlugin({
       const video = await waitForElement<HTMLVideoElement>(
         '.html5-video-container > video',
       );
+      if (this.runId !== runId) return;
 
       const videoWrapper = document.querySelector(
         '#song-video > .player-wrapper',
@@ -164,35 +172,71 @@ export default createPlugin({
         this.update();
 
         /* hooking */
-        let canvasInterval: NodeJS.Timeout | null = null;
-        canvasInterval = setInterval(
-          onSync,
-          Math.max(1, Math.ceil(1000 / this.buffer)),
-        );
+        let syncTimeout: NodeJS.Timeout | null = null;
+        let settleTimeout: NodeJS.Timeout | null = null;
+        let syncId = 0;
 
-        const onPause = () => {
-          if (canvasInterval) clearInterval(canvasInterval);
-          canvasInterval = null;
+        const stopSync = () => {
+          syncId++;
+          if (syncTimeout) clearTimeout(syncTimeout);
+          if (settleTimeout) clearTimeout(settleTimeout);
+          if (typeof lastEffectWorkId === 'number')
+            cancelAnimationFrame(lastEffectWorkId);
+          syncTimeout = null;
+          settleTimeout = null;
+          lastEffectWorkId = null;
         };
-        const onPlay = () => {
-          if (canvasInterval) clearInterval(canvasInterval);
-          canvasInterval = setInterval(
-            onSync,
-            Math.max(1, Math.ceil(1000 / this.buffer)),
-          );
+        // Not setInterval: YouTube Music replaces the page's timer functions,
+        // and its clearInterval doesn't always stop the interval.
+        const startSync = () => {
+          stopSync();
+          const id = syncId;
+          const delay = Math.max(1, Math.ceil(1000 / this.buffer));
+          let due = performance.now();
+          // Timeouts fire late, so aim at fixed times to keep the frame rate.
+          const scheduleTick = () => {
+            const now = performance.now();
+            due = Math.max(due + delay, now);
+            syncTimeout = setTimeout(tick, due - now);
+          };
+          const tick = () => {
+            if (syncId !== id) return;
+            scheduleTick();
+            onSync();
+          };
+          scheduleTick();
         };
-        songVideo.addEventListener('pause', onPause);
-        songVideo.addEventListener('play', onPlay);
+        // While paused the frame doesn't change: draw only until the blend
+        // towards it has settled, then stop.
+        const settle = () => {
+          startSync();
+          const id = syncId;
+          settleTimeout = setTimeout(() => {
+            if (syncId === id) stopSync();
+          }, this.interpolationTime * 2);
+        };
+        const onSeeked = () => {
+          if (video.paused) settle();
+        };
+
+        if (video.paused) settle();
+        else startSync();
+
+        // On the video itself: media events don't bubble to #song-video.
+        video.addEventListener('pause', settle);
+        video.addEventListener('play', startSync);
+        video.addEventListener('seeked', onSeeked);
 
         /* injecting */
         videoWrapper.prepend(blurCanvas);
 
         /* cleanup */
         return () => {
-          if (canvasInterval) clearInterval(canvasInterval);
+          stopSync();
 
-          songVideo.removeEventListener('pause', onPause);
-          songVideo.removeEventListener('play', onPlay);
+          video.removeEventListener('pause', settle);
+          video.removeEventListener('play', startSync);
+          video.removeEventListener('seeked', onSeeked);
 
           if (blurCanvas.isConnected) blurCanvas.remove();
         };
@@ -239,7 +283,7 @@ export default createPlugin({
       };
 
       /* needed for switching between different views (e.g. miniplayer) */
-      const observer = new MutationObserver((mutationsList) => {
+      this.observer = new MutationObserver((mutationsList) => {
         for (const mutation of mutationsList) {
           if (mutation.type === 'attributes') {
             injectBlurElement(true);
@@ -249,10 +293,15 @@ export default createPlugin({
       });
 
       if (playerPage) {
-        observer.observe(playerPage, { attributes: true });
+        this.observer.observe(playerPage, { attributes: true });
 
         /* fallback ticker for when the observer isn't triggered */
-        this.interval = setInterval(injectBlurElement, 1000);
+        const tick = () => {
+          if (this.runId !== runId) return;
+          this.ticker = setTimeout(tick, 1000);
+          injectBlurElement();
+        };
+        this.ticker = setTimeout(tick, 1000);
       }
     },
     onConfigChange(newConfig) {
@@ -267,9 +316,18 @@ export default createPlugin({
       this.update?.();
     },
     stop() {
+      this.runId++;
       this.update = null;
+      this.observer?.disconnect();
+      this.observer = null;
       this.unregister?.();
-      if (this.interval) clearInterval(this.interval);
+      this.unregister = null;
+      if (this.ticker) clearTimeout(this.ticker);
+      this.ticker = null;
+      // so that enabling the plugin again injects the effect at once
+      this.lastMediaType = null;
+      this.lastVideoSource = null;
+      this.lastImageSource = null;
     },
   },
 });

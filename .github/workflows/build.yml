@@ -3,8 +3,11 @@ name: Build Pear Desktop
 on:
   push:
     branches: [ master ]
+    # Docs and agent instructions are not part of any build output.
+    paths-ignore: [ '**/*.md', '.claude/**' ]
   pull_request:
     types: [ opened, synchronize, reopened, ready_for_review ]
+    paths-ignore: [ '**/*.md', '.claude/**' ]
   workflow_dispatch:
 
 permissions: {}
@@ -103,6 +106,9 @@ jobs:
       - name: Package test build on Windows
         if: startsWith(matrix.os, 'windows') && (github.repository != 'pear-devs/pear-desktop' || github.event_name == 'pull_request')
         shell: bash
+        env:
+          # Test installers: fast 7z level instead of the default 9.
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: 1
         run: |
           pnpm electron-builder --win nsis portable --x64 -p never --config electron-builder.dev.yml
 
@@ -116,13 +122,17 @@ jobs:
             pack/*.AppImage
             pack/*.rpm
             pack/*.deb
+          # Installers are already compressed.
+          compression-level: 0
           retention-days: 7
           if-no-files-found: error
 
+  # Not on pull requests: PR Checks runs the same Gradle tasks for every PR that
+  # can change the APK, and uploads it as `pear-remote-debug-apk`.
   build-android:
     permissions:
       contents: read
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    if: github.event_name != 'pull_request'
     name: Build Pear Remote (Android)
     runs-on: ubuntu-latest
     timeout-minutes: 30
