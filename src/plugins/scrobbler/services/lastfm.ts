@@ -68,7 +68,7 @@ export class LastFmScrobbler extends ScrobblerBase {
       authenticate(config, this.mainWindow).then((it) => {
         if (it) {
           this.createSession(config, setConfig);
-        } else {
+        } else if (it === false) {
           // failed
           setConfig(config);
         }
@@ -170,7 +170,7 @@ export class LastFmScrobbler extends ScrobblerBase {
             authenticate(config, this.mainWindow).then((it) => {
               if (it) {
                 this.createSession(config, setConfig);
-              } else {
+              } else if (it === false) {
                 // failed
                 setConfig(config);
               }
@@ -255,11 +255,15 @@ const createToken = async ({
 let authWindowOpened = false;
 let latestAuthResult = false;
 
+/**
+ * Asks the user to approve the token. Resolves to null if a login window is
+ * already open: that login stores the session when it is done.
+ */
 const authenticate = async (
   config: ScrobblerPluginConfig,
   mainWindow: BrowserWindow,
 ) => {
-  return new Promise<boolean>((resolve) => {
+  return new Promise<boolean | null>((resolve) => {
     if (!authWindowOpened) {
       authWindowOpened = true;
       const url = `https://www.last.fm/api/auth/?api_key=${config.scrobblers.lastfm.apiKey}&token=${config.scrobblers.lastfm.token}`;
@@ -278,46 +282,54 @@ const authenticate = async (
         modal: true,
         center: true,
       });
-      browserWindow.loadURL(url).then(() => {
-        browserWindow.show();
-        browserWindow.webContents.on('did-navigate', async (_, newUrl) => {
-          const url = URL.parse(newUrl);
-          if (url?.hostname.endsWith('last.fm')) {
-            if (url.pathname === '/api/auth') {
-              const isApproveScreen =
-                (await browserWindow.webContents.executeJavaScript(
-                  "!!document.getElementsByName('confirm').length",
-                )) as boolean;
-              // successful authentication
-              if (!isApproveScreen) {
-                resolve(true);
-                latestAuthResult = true;
+      browserWindow.loadURL(url).then(
+        () => {
+          browserWindow.show();
+          browserWindow.webContents.on('did-navigate', async (_, newUrl) => {
+            const url = URL.parse(newUrl);
+            if (url?.hostname.endsWith('last.fm')) {
+              if (url.pathname === '/api/auth') {
+                const isApproveScreen =
+                  (await browserWindow.webContents.executeJavaScript(
+                    "!!document.getElementsByName('confirm').length",
+                  )) as boolean;
+                // successful authentication
+                if (!isApproveScreen) {
+                  resolve(true);
+                  latestAuthResult = true;
+                  browserWindow.close();
+                }
+              } else if (url.pathname === '/api/None') {
+                resolve(false);
+                latestAuthResult = false;
                 browserWindow.close();
               }
-            } else if (url.pathname === '/api/None') {
-              resolve(false);
-              latestAuthResult = false;
-              browserWindow.close();
             }
-          }
-        });
-        browserWindow.on('closed', () => {
-          if (!latestAuthResult) {
-            dialog.showMessageBox({
-              title: t('plugins.scrobbler.dialog.lastfm.auth-failed.title'),
-              message: t('plugins.scrobbler.dialog.lastfm.auth-failed.message'),
-              type: 'error',
-            });
-          }
+          });
+          browserWindow.on('closed', () => {
+            if (!latestAuthResult) {
+              dialog.showMessageBox({
+                title: t('plugins.scrobbler.dialog.lastfm.auth-failed.title'),
+                message: t(
+                  'plugins.scrobbler.dialog.lastfm.auth-failed.message',
+                ),
+                type: 'error',
+              });
+            }
+            authWindowOpened = false;
+          });
+        },
+        (error) => {
+          // The window was never shown, so the user can't close it. Without this
+          // it would count as open and block every later login.
+          console.error(error);
           authWindowOpened = false;
-        });
-      });
+          browserWindow.destroy();
+          resolve(false);
+        },
+      );
     } else {
-      // wait for the previous window to close
-      while (authWindowOpened) {
-        // wait
-      }
-      resolve(latestAuthResult);
+      resolve(null);
     }
   });
 };
