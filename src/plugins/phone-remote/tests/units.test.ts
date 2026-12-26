@@ -120,6 +120,24 @@ describe('PlayerStateTracker', () => {
     queueRevision: 0,
   };
 
+  it('sends the full state once the page loads, also after a reload', () => {
+    const out: { type: string }[] = [];
+    const t = new PlayerStateTracker((m) => {
+      assert.ok(ServerMessageSchema.safeParse(m).success, JSON.stringify(m));
+      out.push(m);
+    });
+    t.setPage(page);
+    assert.deepEqual(out, [{ type: 'state', id: null, state: t.getState() }]);
+    t.setPage(page);
+    assert.equal(out.length, 1);
+    t.reset(); // full page load
+    t.setPage({ ...page, volume: 20 });
+    assert.deepEqual(out.slice(1), [
+      { type: 'state', id: null, state: t.getState() },
+    ]);
+    t.dispose();
+  });
+
   it('emits only real changes, all schema-valid', () => {
     let now = 0;
     const out: { type: string }[] = [];
@@ -131,7 +149,7 @@ describe('PlayerStateTracker', () => {
       () => now,
     );
     t.setPage(page);
-    assert.equal(out.length, 0, 'first snapshot is delivered through `state`');
+    out.length = 0; // the first snapshot is sent as `state`
     now = 1000;
     t.setPage({ ...page, positionSeconds: 11 }); // normal progress
     assert.equal(out.length, 0);

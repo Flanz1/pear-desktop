@@ -33,6 +33,7 @@ type EventMessage = Extract<
   ServerMessage,
   {
     type:
+      | 'state'
       | 'track.changed'
       | 'playback.changed'
       | 'volume.changed'
@@ -160,7 +161,10 @@ export class PlayerStateTracker {
     this.page = next;
     if (!prev) {
       this.markPlaybackSent();
-      return; // first snapshot: phones get it through `state`
+      // Phones that connected before the page loaded got no `state` yet, and
+      // they ignore change events until they have one.
+      this.emitFn({ type: 'state', id: null, state: this.getState()! });
+      return;
     }
     if (prev.volume !== next.volume || prev.muted !== next.muted) {
       this.schedule('volume.changed');
