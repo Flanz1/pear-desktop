@@ -35,7 +35,7 @@ jobs:
           username: ${{ github.event.pull_request.user.login }}
 
   build:
-    name: Build ${{ matrix.os }}
+    name: Build ${{ matrix.name }}
     needs: check-permissions
     if: needs.check-permissions.outputs.has-write-access == 'true'
     runs-on: ${{ matrix.os }}
@@ -44,12 +44,18 @@ jobs:
     # cancelled after 15m). Job-level so runs skipped by the `if` above (an
     # unrelated label, an unlabelled PR) never cancel a build in progress.
     concurrency:
-      group: pr-build-artifacts-${{ github.event.pull_request.number }}-${{ matrix.os }}
+      group: pr-build-artifacts-${{ github.event.pull_request.number }}-${{ matrix.artifact }}
       cancel-in-progress: true
+    # One job per OS and architecture: the x64 and arm64 packages used to be built
+    # one after the other in a single job, which made Windows the long pole.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - { name: Windows x64, os: windows-latest, arch: x64, artifact: windows-x64 }
+          - { name: Windows arm64, os: windows-latest, arch: arm64, artifact: windows-arm64 }
+          - { name: Linux x64, os: ubuntu-latest, arch: x64, artifact: linux-x64 }
+          - { name: Linux arm64, os: ubuntu-latest, arch: arm64, artifact: linux-arm64 }
 
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -90,7 +96,7 @@ jobs:
         run: |
           pnpm clean
           pnpm build
-          pnpm electron-builder --linux AppImage deb rpm --x64 --arm64 -p never
+          pnpm electron-builder --linux AppImage deb rpm --${{ matrix.arch }} -p never
 
       # PR builds are a side-by-side test variant ("Pear Desktop Dev", see
       # electron-builder.dev.yml) so installing or running one cannot replace
@@ -105,15 +111,17 @@ jobs:
           # Explicit targets: nsis-web (the stable config's default) needs a publish URL.
           pnpm clean
           pnpm build
-          pnpm electron-builder --win nsis portable --x64 --arm64 -p never --config electron-builder.dev.yml
+          pnpm electron-builder --win nsis portable --${{ matrix.arch }} -p never --config electron-builder.dev.yml
 
       - name: Verify the Windows build is isolated from the stable app
         if: startsWith(matrix.os, 'windows')
         shell: bash
         run: |
           set -euo pipefail
-          for dir in pack/win-unpacked pack/win-arm64-unpacked; do
-            [ -d "$dir" ] || continue
+          dir=pack/win-unpacked
+          [ "${{ matrix.arch }}" = arm64 ] && dir=pack/win-arm64-unpacked
+          for dir in "$dir"; do
+            [ -d "$dir" ] || { echo "::error::$dir missing"; exit 1; }
             echo "== $dir"
             if [ -e "$dir/resources/app-update.yml" ]; then
               echo "::error::$dir has app-update.yml; the updater must be inactive in the dev variant"
@@ -131,7 +139,7 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f
         with:
-          name: build-artifacts-${{ matrix.os }}
+          name: build-artifacts-${{ matrix.artifact }}
           path: pack/
           retention-days: 7
           if-no-files-found: error
@@ -226,8 +234,8 @@ jobs:
             **[📦 Download Artifacts](${runUrl})**
 
             ### Available builds:
-            - **Windows**: \`build-artifacts-windows-latest\`
-            - **Linux**: \`build-artifacts-ubuntu-latest\`
+            - **Windows**: \`build-artifacts-windows-x64\`, \`build-artifacts-windows-arm64\`
+            - **Linux**: \`build-artifacts-linux-x64\`, \`build-artifacts-linux-arm64\`
             - **Android**: \`build-artifacts-android\`
 
             *Note: Artifacts are available for 7 days.*`;
