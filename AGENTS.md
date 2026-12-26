@@ -15,6 +15,7 @@ Canonical instructions for `Flanz1/pear-desktop` in vanilla T3 Code (Claude and 
 ## Git, PRs & Security
 - Work on your feature/fix branch in your worktree. Never commit or merge directly to `master`, switch branches, force-push, or delete others' branches.
 - **PR workflow (fork only — always PR & ask to merge):** Once code edits (and pre-PR review for non-trivial changes) are done, **always** commit, push your branch to `origin`, and open a PR targeting **`Flanz1/pear-desktop`** (`gh pr create --repo Flanz1/pear-desktop --base <master-or-base-branch>`) so GitHub Actions automatically runs CI—never leave finished work uncommitted or without a PR. Once CI is green, **explicitly ask the user for confirmation to merge** (never merge without explicit user confirmation, and **NEVER** open a PR against upstream `pear-devs/pear-desktop`).
+- Ask GitHub about several PRs or runs in one call, not in a loop: every `gh` call takes 1 to 6 seconds. For example `gh pr list -R Flanz1/pear-desktop --state all --limit 20 --json number,state,headRefOid,statusCheckRollup`, and the same with `gh run list --json`.
 - No Claude-Session trailers or internal session links in commits, PRs, or release notes.
 - Never log, commit, or print Google account cookies, auth tokens, pairing tokens, or signing keys (including debug output, fixtures, or bug reports).
 
