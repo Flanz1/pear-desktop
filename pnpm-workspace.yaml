@@ -24,3 +24,15 @@ engineStrict: true
 minimumReleaseAgeExclude:
   - vite@8.1.0
   - "@xmldom/xmldom@0.8.15"
+# Packages these use without declaring them. pnpm's default layout happens to
+# forgive that; the shared one that worktrees use (.pnpmfile.mjs) doesn't.
+packageExtensions:
+  electron-vite:
+    peerDependencies:
+      electron: '*'
+  playwright-core:
+    peerDependencies:
+      electron: '*'
+  kuromoji:
+    peerDependencies:
+      fflate: '*'
