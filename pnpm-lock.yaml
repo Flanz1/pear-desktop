@@ -15,7 +15,7 @@ overrides:
 
 packageExtensionsChecksum: sha256-Bmf30Yd9kCxmr8f4ZJGkMSfMH0ws686/QatchM18ZGk=
 
-pnpmfileChecksum: sha256-Pnt//rL8UA8s3YFd1K7JwZANybUB4/7WW58E6LElAa0=
+pnpmfileChecksum: sha256-sPloWRnzcxEXowdi8j1eF2W7PVmlR8Y6cuxi+9FsJ7s=
 
 patchedDependencies:
   '@malept/flatpak-bundler@0.4.0': c787371eeb2af011ea934e8818a0dad6d7dcb2df31bbb1686babc7231af0183c
