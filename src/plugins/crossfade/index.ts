@@ -187,6 +187,7 @@ export default createPlugin<
       let transitionAudio: Howl; // Howler audio used to fade out the current music
       let firstVideo = true;
       let waitForTransition: Promise<unknown>;
+      let videoListeners: AbortController | undefined;
 
       const getStreamURL = async (videoID: string): Promise<string> =>
         this.ipc?.invoke('audio-url', videoID) as Promise<string>;
@@ -237,6 +238,12 @@ export default createPlugin<
       const syncVideoWithTransitionAudio = () => {
         const video = document.querySelector('video')!;
 
+        // The page reuses one video element for every song, so drop the
+        // previous song's listeners before adding new ones
+        videoListeners?.abort();
+        videoListeners = new AbortController();
+        const { signal } = videoListeners;
+
         const videoFader = new VolumeFader(video, {
           fadeScaling: this.config?.fadeScaling,
           fadeDuration: this.config?.fadeInDuration,
@@ -245,23 +252,35 @@ export default createPlugin<
         transitionAudio.play();
         transitionAudio.seek(video.currentTime);
 
-        video.addEventListener('seeking', () => {
-          transitionAudio.seek(video.currentTime);
-        });
+        video.addEventListener(
+          'seeking',
+          () => {
+            transitionAudio.seek(video.currentTime);
+          },
+          { signal },
+        );
 
-        video.addEventListener('pause', () => {
-          transitionAudio.pause();
-        });
+        video.addEventListener(
+          'pause',
+          () => {
+            transitionAudio.pause();
+          },
+          { signal },
+        );
 
-        video.addEventListener('play', () => {
-          transitionAudio.play();
-          transitionAudio.seek(video.currentTime);
+        video.addEventListener(
+          'play',
+          () => {
+            transitionAudio.play();
+            transitionAudio.seek(video.currentTime);
 
-          // Fade in
-          const videoVolume = video.volume;
-          video.volume = 0;
-          videoFader.fadeTo(videoVolume);
-        });
+            // Fade in
+            const videoVolume = video.volume;
+            video.volume = 0;
+            videoFader.fadeTo(videoVolume);
+          },
+          { signal },
+        );
 
         // Exit just before the end for the transition
         const transitionBeforeEnd = () => {
@@ -277,7 +296,7 @@ export default createPlugin<
           }
         };
 
-        video.addEventListener('timeupdate', transitionBeforeEnd);
+        video.addEventListener('timeupdate', transitionBeforeEnd, { signal });
       };
 
       const crossfade = (cb: () => void) => {

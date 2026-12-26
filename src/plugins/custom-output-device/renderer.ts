@@ -50,7 +50,11 @@ export const renderer = createRenderer<
 
   async onPlayerApiReady(_: MusicPlayer, context) {
     this.options = await context.getConfig();
-    await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    // Rejects without a microphone. Output devices still work then, and an
+    // error here would keep the plugins after this one from starting.
+    await navigator.mediaDevices
+      .getUserMedia({ audio: true, video: false })
+      .catch(console.warn);
     navigator.mediaDevices.ondevicechange = async () =>
       await updateDeviceList(context);
 
