@@ -101,12 +101,11 @@ scoop bucket add extras
 scoop install extras/pear-desktop
 ```
 
-Alternately you can use [Winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/), Windows 11s
-official CLI package manager to install the `pear-devs.pear-desktop` package.
+Or use [Winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/), Windows 11's built-in package
+manager, to install `pear-devs.pear-desktop`.
 
-*Note: Microsoft Defender SmartScreen might block the installation since it is from an "unknown publisher". This is also
-true for the manual installation when trying to run the executable(.exe) after a manual download here on github (same
-file).*
+*Note: Microsoft Defender SmartScreen may block the installer as from an "unknown publisher", including a `.exe` you
+downloaded from GitHub yourself.*
 
 ```bash
 winget install pear-devs.pear-desktop
@@ -123,7 +122,7 @@ winget install pear-devs.pear-desktop
 
 ## Themes
 
-You can load CSS files to change the look of the application (Options > Visual Tweaks > Themes).
+You can load CSS files to change the look of the application (Options > Visual Tweaks > Theme).
 
 Some predefined themes are available in https://github.com/kerichdev/themes-for-ytmdesktop-player.
 
@@ -136,9 +135,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Instead of installing pnpm on your system, you can also use [devcontainers](https://containers.dev/). You can use devcontainers either as a development environment in VS Code, or as a way to easily build the project without installing dependencies on your host system.
-
-Note that this has it's own limitations (for example, GUI doesn't work on, at least some, Linux hosts).
+You can also use [devcontainers](https://containers.dev/) to develop in VS Code or build without installing pnpm or other dependencies. They have limits (for example, the GUI doesn't work on some Linux hosts).
 
 ## Build your own plugins
 
@@ -263,7 +260,7 @@ export default createPlugin({
 1. Clone the repo
 2. Follow [this guide](https://pnpm.io/installation) to install `pnpm`
 3. Run `pnpm install --frozen-lockfile` to install dependencies
-4. Run `pnpm build:OS`
+4. Run the command for your system:
 
 - `pnpm dist:win` - Windows
 - `pnpm dist:linux` - Linux (amd64)
@@ -272,15 +269,14 @@ export default createPlugin({
 - `pnpm dist:mac` - macOS (amd64)
 - `pnpm dist:mac:arm64` - macOS (arm64)
 
-Builds the app for macOS, Linux, and Windows,
-using [electron-builder](https://github.com/electron-userland/electron-builder).
+Builds use [electron-builder](https://github.com/electron-userland/electron-builder).
 
 ### Building in devcontainer
 
 1. Clone the repo;
 2. Open the folder in VS Code;
 3. Reopen in container when prompted;
-4. Run `pnpm build` as above (choosing the desired target);
+4. Run the command for your target (see above);
 5. Collect the built files from the `dist` folder.
 
 Since devcontainer uses a mount for the workspace, the built files will be available on the host system as well.
@@ -305,7 +301,6 @@ MIT © [pear-devs](https://github.com/pear-devs/pear-desktop)
 
 ## FAQ
 
-### Why apps menu isn't showing up?
+### Why isn't the app menu showing?
 
-If `Hide Menu` option is on - you can show the menu with the <kbd>alt</kbd> key (or <kbd>\`</kbd> [backtick] if using
-the in-app-menu plugin)
+If `Hide Menu` is on, press <kbd>Alt</kbd> to show it (or <kbd>\`</kbd> [backtick] with the in-app-menu plugin).
