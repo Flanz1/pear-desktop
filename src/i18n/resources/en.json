@@ -276,7 +276,7 @@
           }
         },
         "use-fullscreen": {
-          "label": "Fill the whole screen"
+          "label": "Fill the whole window"
         }
       },
       "name": "Ambient Mode"
@@ -858,7 +858,7 @@
       }
     },
     "shortcuts": {
-      "description": "Global and custom hotkeys, Ctrl/Cmd+F to search, Linux MPRIS, and media key override (hides the media pop-up)",
+      "description": "Global and custom hotkeys, Linux MPRIS, and media key override (hides the media pop-up)",
       "menu": {
         "override-media-keys": "Override Media Keys",
         "set-keybinds": "Set Global Song Controls"
