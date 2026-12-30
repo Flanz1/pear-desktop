@@ -158,6 +158,10 @@ export class PairingController {
   ): Promise<'allowed' | 'denied' | 'timeout' | 'closed'> {
     const s = this.state;
     if (!s.open || !s.confirm) return 'closed';
+    if (connectionClosed.aborted) {
+      this.close('cancelled');
+      return 'closed';
+    }
     const controller = s.confirm;
     const onPhoneGone = () => controller.abort('phone_disconnected');
     connectionClosed.addEventListener('abort', onPhoneGone, { once: true });

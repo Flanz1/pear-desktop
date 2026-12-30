@@ -1,7 +1,12 @@
 // @peculiar/x509 (via tsyringe) needs the Reflect metadata API at load time.
 import 'reflect-metadata';
 
-import { createHash, webcrypto, X509Certificate } from 'node:crypto';
+import {
+  createHash,
+  createPrivateKey,
+  webcrypto,
+  X509Certificate,
+} from 'node:crypto';
 
 import * as x509 from '@peculiar/x509';
 
@@ -123,6 +128,9 @@ export const loadOrCreateIdentity = async (
       let certPem = existing.cert;
       let stored: StoredIdentity | null = null;
       const cert = new X509Certificate(certPem);
+      if (!cert.checkPrivateKey(createPrivateKey(keyPem))) {
+        throw new Error('Stored private key does not match certificate');
+      }
       if (
         new Date(cert.validTo).getTime() - now.getTime() <
         REISSUE_BEFORE_MS

@@ -228,8 +228,9 @@ export class LyricsService implements LyricsHandler {
   private readonly cache = new Map<string, ResolvedLyrics>();
   private readonly inFlight = new Map<
     string,
-    Promise<ResolvedLyrics | LyricsError>
+    Promise<{ lyrics: ResolvedLyrics; complete: boolean } | LyricsError>
   >();
+  private generation = 0;
 
   constructor(opts: LyricsServiceOptions) {
     this.page = opts.page ?? null;
@@ -250,21 +251,39 @@ export class LyricsService implements LyricsHandler {
       return { type: 'lyrics', id, videoId, ...cached };
     }
 
-    let pending = this.inFlight.get(videoId);
+    const matchTrack =
+      track && track.videoId === videoId && track.title && track.artist
+        ? track
+        : null;
+    const gen = this.generation;
+    const key = matchTrack ? `full:${videoId}` : `bare:${videoId}`;
+
+    let pending = this.inFlight.get(key);
     if (!pending) {
-      pending = this.resolve(videoId, track).finally(() => {
-        this.inFlight.delete(videoId);
+      pending = this.resolve(videoId, matchTrack).finally(() => {
+        if (this.inFlight.get(key) === pending) {
+          this.inFlight.delete(key);
+        }
       });
-      this.inFlight.set(videoId, pending);
+      this.inFlight.set(key, pending);
     }
 
     const result = await pending;
     if ('error' in result) return result;
-    this.remember(videoId, result);
-    return { type: 'lyrics', id, videoId, ...result };
+    const hasLyrics =
+      result.lyrics.lines !== null || result.lyrics.plain !== null;
+    const allSourcesChecked = !this.lrclibFetch || matchTrack !== null;
+    if (
+      gen === this.generation &&
+      (hasLyrics || (allSourcesChecked && result.complete))
+    ) {
+      this.remember(videoId, result.lyrics);
+    }
+    return { type: 'lyrics', id, videoId, ...result.lyrics };
   }
 
   clear(): void {
+    this.generation += 1;
     this.cache.clear();
     this.inFlight.clear();
   }
@@ -282,16 +301,19 @@ export class LyricsService implements LyricsHandler {
   private async resolve(
     videoId: string,
     track: Track | null,
-  ): Promise<ResolvedLyrics | LyricsError> {
+  ): Promise<{ lyrics: ResolvedLyrics; complete: boolean } | LyricsError> {
     const base = await this.fetchBase(videoId, track);
     if ('error' in base) return base;
-    return this.enrichRomanization(base);
+    return {
+      lyrics: await this.enrichRomanization(base.lyrics),
+      complete: base.complete,
+    };
   }
 
   private async fetchBase(
     videoId: string,
     track: Track | null,
-  ): Promise<ResolvedLyrics | LyricsError> {
+  ): Promise<{ lyrics: ResolvedLyrics; complete: boolean } | LyricsError> {
     let lrcFallback: ResolvedLyrics | null = null;
     let lrcFailed = false;
 
@@ -305,7 +327,7 @@ export class LyricsService implements LyricsHandler {
       if (lrc === 'failed') {
         lrcFailed = true;
       } else if (lrc?.lines) {
-        return lrc;
+        return { lyrics: lrc, complete: true };
       } else if (lrc?.plain) {
         lrcFallback = lrc;
       }
@@ -317,11 +339,11 @@ export class LyricsService implements LyricsHandler {
       if (pageRes === 'failed') {
         pageFailed = true;
       } else if (pageRes && (pageRes.lines || pageRes.plain)) {
-        return pageRes;
+        return { lyrics: pageRes, complete: true };
       }
     }
 
-    if (lrcFallback) return lrcFallback;
+    if (lrcFallback) return { lyrics: lrcFallback, complete: !pageFailed };
 
     const triedPage = this.page !== null;
     const triedLrc = this.lrclibFetch !== null && matchTrack !== null;
@@ -332,7 +354,10 @@ export class LyricsService implements LyricsHandler {
       return { error: 'unavailable', message: 'Lyrics unavailable' };
     }
 
-    return { lines: null, plain: null, source: null };
+    return {
+      lyrics: { lines: null, plain: null, source: null },
+      complete: !lrcFailed && !pageFailed,
+    };
   }
 
   private async romanizeBatch(

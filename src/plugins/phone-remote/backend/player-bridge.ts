@@ -104,15 +104,19 @@ export class PlayerBridge implements PlayerPort {
     this.tracker.setTrack(toRawTrack(lastSongInfo));
     ipcMain.on(CHANNELS.snapshot, this.onSnapshot);
     ipcMain.on(CHANNELS.queue, this.onQueue);
-    this.win.webContents.on('did-navigate', this.onNavigate);
-    this.win.webContents.send(CHANNELS.requestSnapshot);
+    if (!this.win.isDestroyed()) {
+      this.win.webContents.on('did-navigate', this.onNavigate);
+      this.win.webContents.send(CHANNELS.requestSnapshot);
+    }
   }
 
   stop() {
     if (activeHandler === this.onSongInfo) activeHandler = null;
     ipcMain.off(CHANNELS.snapshot, this.onSnapshot);
     ipcMain.off(CHANNELS.queue, this.onQueue);
-    this.win.webContents.off('did-navigate', this.onNavigate);
+    if (!this.win.isDestroyed()) {
+      this.win.webContents.off('did-navigate', this.onNavigate);
+    }
     for (const resolve of this.pendingQueue.values()) resolve(null);
     this.pendingQueue.clear();
     this.tracker.dispose();
@@ -135,7 +139,7 @@ export class PlayerBridge implements PlayerPort {
   }
 
   async getQueue(): Promise<{ items: QueueItem[]; truncated: boolean } | null> {
-    if (!this.tracker.isReady()) return null;
+    if (!this.tracker.isReady() || this.win.isDestroyed()) return null;
     const requestId = randomUUID();
     const raw = await new Promise<unknown>((resolve) => {
       const timer = setTimeout(() => {
@@ -159,6 +163,7 @@ export class PlayerBridge implements PlayerPort {
   async execute(
     cmd: ControlCommand,
   ): Promise<'ok' | 'not_ready' | 'stale_queue'> {
+    if (this.win.isDestroyed()) return 'not_ready';
     const page = this.tracker.getPage();
     const state = this.tracker.getState();
     if (!page || !state) return 'not_ready';
@@ -215,7 +220,7 @@ export class PlayerBridge implements PlayerPort {
         break;
       case 'queue.play': {
         const queue = await this.getQueue();
-        if (!queue) return 'not_ready';
+        if (!queue || this.win.isDestroyed()) return 'not_ready';
         const item = queue.items.find((i) => i.index === cmd.index);
         if (!item || item.videoId !== cmd.videoId) return 'stale_queue';
         c.setQueueIndex(cmd.index);
@@ -228,7 +233,9 @@ export class PlayerBridge implements PlayerPort {
   // ---- IPC from the page bridge (only from our own window) ----
 
   private readonly onSnapshot = (event: IpcMainEvent, snapshot: unknown) => {
-    if (event.sender !== this.win.webContents) return;
+    if (this.win.isDestroyed() || event.sender !== this.win.webContents) {
+      return;
+    }
     if (!snapshot || typeof snapshot !== 'object') return;
     this.tracker.setPage(snapshot);
   };
@@ -238,7 +245,9 @@ export class PlayerBridge implements PlayerPort {
     requestId: unknown,
     items: unknown,
   ) => {
-    if (event.sender !== this.win.webContents) return;
+    if (this.win.isDestroyed() || event.sender !== this.win.webContents) {
+      return;
+    }
     if (typeof requestId !== 'string') return;
     const resolve = this.pendingQueue.get(requestId);
     if (!resolve) return;

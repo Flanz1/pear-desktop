@@ -75,11 +75,13 @@ class NsdDiscovery(context: Context) : EndpointResolver {
             }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
             override fun onServiceFound(info: NsdServiceInfo) {
-                main.post { enqueueResolve(info) }
+                main.post { if (listener === this) enqueueResolve(info) }
             }
             override fun onServiceLost(info: NsdServiceInfo) {
                 main.post {
-                    _found.value = _found.value.filterValues { it.name != info.serviceName }
+                    if (listener === this) {
+                        _found.value = _found.value.filterValues { it.name != info.serviceName }
+                    }
                 }
             }
         }
@@ -111,6 +113,11 @@ class NsdDiscovery(context: Context) : EndpointResolver {
 
     @Suppress("DEPRECATION")
     private fun resolveNext() {
+        val active = listener ?: run {
+            resolving = false
+            resolveQueue.clear()
+            return
+        }
         val next = resolveQueue.removeFirstOrNull() ?: run {
             resolving = false
             return
@@ -124,13 +131,13 @@ class NsdDiscovery(context: Context) : EndpointResolver {
 
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                     main.post {
-                        accept(serviceInfo)
+                        if (listener === active) accept(serviceInfo)
                         resolveNext()
                     }
                 }
             })
         } catch (_: Exception) {
-            resolving = false
+            main.post { resolveNext() }
         }
     }
 

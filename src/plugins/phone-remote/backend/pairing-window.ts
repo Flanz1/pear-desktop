@@ -70,6 +70,7 @@ window.setStatus=(s)=>{document.getElementById('status').textContent=s;};
 /** The pairing window (SPEC 6.1). Closing it cancels pairing. */
 export class PairingWindow {
   private win: BrowserWindow | null = null;
+  private showToken = 0;
 
   async show(
     parent: BrowserWindow,
@@ -77,11 +78,13 @@ export class PairingWindow {
     onClosedByUser: () => void,
   ) {
     this.close();
+    const token = ++this.showToken;
     const svg = await QRCode.toString(content.uri, {
       type: 'svg',
       errorCorrectionLevel: 'M',
       margin: 2,
     });
+    if (token !== this.showToken || parent.isDestroyed()) return;
     const win = new BrowserWindow({
       parent,
       width: 380,
@@ -110,19 +113,26 @@ export class PairingWindow {
         onClosedByUser();
       }
     });
-    await win.loadURL(
-      `data:text/html;charset=utf-8,${encodeURIComponent(page(svg, content))}`,
-    );
+    try {
+      await win.loadURL(
+        `data:text/html;charset=utf-8,${encodeURIComponent(page(svg, content))}`,
+      );
+    } catch (err) {
+      if (token !== this.showToken || win.isDestroyed()) return;
+      throw err;
+    }
   }
 
   setStatus(text: string) {
-    this.win?.webContents
+    if (!this.win || this.win.isDestroyed()) return;
+    this.win.webContents
       .executeJavaScript(`window.setStatus(${JSON.stringify(text)})`)
       .catch(() => {});
   }
 
   /** Closes without reporting a user cancel. */
   close() {
+    this.showToken += 1;
     const win = this.win;
     this.win = null;
     if (win && !win.isDestroyed()) win.close();

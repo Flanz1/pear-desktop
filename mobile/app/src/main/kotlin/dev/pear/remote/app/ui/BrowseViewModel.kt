@@ -169,11 +169,13 @@ class BrowseViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun reset() {
+        suggestJob?.cancel()
         support = CatalogSupport.NONE
         supportKnown = false
         stacks.clear()
         home = PageHolder(PageSource.Browse(BrowseTarget.HOME))
         library.clear()
+        query = ""
         results = null
         submitted = null
         suggestions.clear()
@@ -382,7 +384,9 @@ class BrowseViewModel(application: Application) : AndroidViewModel(application) 
         h.loadingMore = true
         viewModelScope.launch {
             try {
-                when (val r = more(h, cursor)) {
+                val r = more(h, cursor)
+                if (h.page?.continuation != cursor) return@launch
+                when (r) {
                     is Reply.Ok -> {
                         h.page = CatalogPaging.merge(h.page, r.value)
                     }

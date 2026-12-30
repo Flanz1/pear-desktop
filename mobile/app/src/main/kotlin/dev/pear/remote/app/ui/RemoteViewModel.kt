@@ -134,6 +134,7 @@ class RemoteViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 if (id != null && id != lyricsDesktopId) {
                     lyricsDesktopId = id
+                    lyricsJob?.cancel()
                     lyricsCache.clear()
                     lyricsSupported = false
                     lyricsSupportKnown = false
