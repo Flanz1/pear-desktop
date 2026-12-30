@@ -228,6 +228,25 @@ class CatalogUnitTest {
         assertNull(t.peek(other))
     }
 
+    @Test
+    fun `clear during in-flight load returns null without cancelling caller`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val t = Thumbnails(backgroundScope) {
+            gate.await()
+            Reply.Ok(thumb(byteArrayOf(5)))
+        }
+        var callerCompleted = false
+        val caller = launch {
+            assertNull(t.load(ref))
+            callerCompleted = true
+        }
+        runCurrent()
+        t.clear()
+        advanceUntilIdle()
+        caller.join()
+        assertTrue(callerCompleted, "clear() must not cancel the caller coroutine")
+    }
+
     // ---------- paging ----------
 
     private fun item(n: Int) = CatalogItem(

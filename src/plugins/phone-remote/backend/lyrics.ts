@@ -230,6 +230,7 @@ export class LyricsService implements LyricsHandler {
     string,
     Promise<ResolvedLyrics | LyricsError>
   >();
+  private generation = 0;
 
   constructor(opts: LyricsServiceOptions) {
     this.page = opts.page ?? null;
@@ -250,21 +251,35 @@ export class LyricsService implements LyricsHandler {
       return { type: 'lyrics', id, videoId, ...cached };
     }
 
-    let pending = this.inFlight.get(videoId);
+    const matchTrack =
+      track && track.videoId === videoId && track.title && track.artist
+        ? track
+        : null;
+    const gen = this.generation;
+    const key = matchTrack ? `full:${videoId}` : `bare:${videoId}`;
+
+    let pending = this.inFlight.get(key);
     if (!pending) {
-      pending = this.resolve(videoId, track).finally(() => {
-        this.inFlight.delete(videoId);
+      pending = this.resolve(videoId, matchTrack).finally(() => {
+        if (this.inFlight.get(key) === pending) {
+          this.inFlight.delete(key);
+        }
       });
-      this.inFlight.set(videoId, pending);
+      this.inFlight.set(key, pending);
     }
 
     const result = await pending;
     if ('error' in result) return result;
-    this.remember(videoId, result);
+    const hasLyrics = result.lines !== null || result.plain !== null;
+    const allSourcesChecked = !this.lrclibFetch || matchTrack !== null;
+    if (gen === this.generation && (hasLyrics || allSourcesChecked)) {
+      this.remember(videoId, result);
+    }
     return { type: 'lyrics', id, videoId, ...result };
   }
 
   clear(): void {
+    this.generation += 1;
     this.cache.clear();
     this.inFlight.clear();
   }

@@ -169,11 +169,13 @@ class BrowseViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun reset() {
+        suggestJob?.cancel()
         support = CatalogSupport.NONE
         supportKnown = false
         stacks.clear()
         home = PageHolder(PageSource.Browse(BrowseTarget.HOME))
         library.clear()
+        query = ""
         results = null
         submitted = null
         suggestions.clear()
@@ -384,7 +386,9 @@ class BrowseViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 when (val r = more(h, cursor)) {
                     is Reply.Ok -> {
-                        h.page = CatalogPaging.merge(h.page, r.value)
+                        if (h.page?.continuation == cursor) {
+                            h.page = CatalogPaging.merge(h.page, r.value)
+                        }
                     }
                     // The cursor expired: reload the page quietly once (SPEC 10.2).
                     is Reply.Rejected -> when (r.code) {

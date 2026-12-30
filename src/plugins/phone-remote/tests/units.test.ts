@@ -71,6 +71,29 @@ describe('TLS identity', () => {
     const reloaded = await loadOrCreateIdentity(stored, protector);
     assert.equal(reloaded.identity.keyPem, identity.keyPem);
   });
+
+  it('regenerates when the stored key is corrupt or does not match the cert', async () => {
+    const first = await loadOrCreateIdentity(null, plainProtector);
+    const second = await loadOrCreateIdentity(null, plainProtector);
+
+    const corrupt = await loadOrCreateIdentity(
+      { ...first.stored!, key: Buffer.from('not-a-key').toString('base64') },
+      plainProtector,
+    );
+    assert.ok(corrupt.stored);
+    assert.notEqual(corrupt.identity.fingerprint, first.identity.fingerprint);
+
+    const mismatched = await loadOrCreateIdentity(
+      { ...first.stored!, key: second.stored!.key },
+      plainProtector,
+    );
+    assert.ok(mismatched.stored);
+    assert.notEqual(mismatched.identity.fingerprint, first.identity.fingerprint);
+    assert.notEqual(
+      mismatched.identity.fingerprint,
+      second.identity.fingerprint,
+    );
+  });
 });
 
 describe('PairingController', () => {
@@ -105,6 +128,25 @@ describe('PairingController', () => {
     assert.equal(await pending, 'denied');
     assert.equal(p.getState().open, false);
     p.close('cancelled');
+  });
+
+  it('closes immediately if connectionClosed is already aborted before confirm', async () => {
+    let called = false;
+    const p = new PairingController(() => {
+      called = true;
+      return Promise.resolve(true);
+    });
+    const { code } = p.open();
+    assert.equal(p.attempt({ code }), 'accepted');
+    const ac = new AbortController();
+    ac.abort();
+    const outcome = await p.confirm(
+      { name: 'x', model: null, address: '192.168.1.2' },
+      ac.signal,
+    );
+    assert.equal(outcome, 'closed');
+    assert.equal(called, false);
+    assert.equal(p.getState().open, false);
   });
 });
 
@@ -210,7 +252,7 @@ describe('PlayerStateTracker', () => {
 });
 
 describe('rate limits', () => {
-  it('token bucket: burst 20, then limited, abusive after 10 s', () => {
+  it('token bucket: burst 20, then limited, abusive after 10 s of sustained spam', () => {
     let now = 0;
     const b = new TokenBucket(() => now);
     for (let i = 0; i < 20; i++) assert.equal(b.take(), 'ok');
@@ -219,8 +261,36 @@ describe('rate limits', () => {
     assert.equal(b.take(), 'ok'); // refilled one
     assert.equal(b.take(), 'limited');
     now = 10_100;
-    // 10 s later the bucket is full again: back to ok.
+    // 10 s later without spam the bucket is full again: back to ok.
     assert.equal(b.take(), 'ok');
+
+    // Sustained spam at 20 req/s (2x the 10/s limit) triggers 'abusive' at 10 s.
+    const spam = new TokenBucket(() => now);
+    now = 0;
+    for (let i = 0; i < 20; i++) assert.equal(spam.take(), 'ok');
+    assert.equal(spam.take(), 'limited'); // overSince = 0
+    let abusiveAt: number | null = null;
+    for (let t = 50; t <= 12_000; t += 50) {
+      now = t;
+      if (spam.take() === 'abusive') {
+        abusiveAt = t;
+        break;
+      }
+    }
+    assert.equal(abusiveAt, 10_050);
+
+    // Backing off for >= 1 s resets the abuse window.
+    const backoff = new TokenBucket(() => now);
+    now = 0;
+    for (let i = 0; i < 20; i++) assert.equal(backoff.take(), 'ok');
+    assert.equal(backoff.take(), 'limited'); // overSince = 0
+    now = 5_000;
+    assert.equal(backoff.take(), 'ok'); // recovered
+    for (let i = 0; i < 19; i++) assert.equal(backoff.take(), 'ok');
+    assert.equal(backoff.take(), 'limited'); // fresh overSince = 5_000
+    now = 10_050;
+    for (let i = 0; i < 20; i++) backoff.take();
+    assert.notEqual(backoff.take(), 'abusive');
   });
 
   it('failure limiter blocks for 60 s after 5 failures', () => {

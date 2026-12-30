@@ -256,6 +256,88 @@ describe('LyricsService', () => {
     assert.ok(!('error' in plain));
     assert.equal(plain.plainRomanized, 'Privet mir\n\nKalimera');
   });
+
+  it('does not cache empty lyrics when track metadata was missing for LRCLib', async () => {
+    let lrcCalls = 0;
+    const svc = new LyricsService({
+      page: {
+        getLyrics() {
+          return Promise.resolve({
+            ok: true,
+            lines: null,
+            plain: null,
+            source: null,
+          });
+        },
+      },
+      lrclibFetch() {
+        lrcCalls += 1;
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          text: () =>
+            Promise.resolve(
+              JSON.stringify({
+                syncedLyrics: '[00:01.00]Found later',
+              }),
+            ),
+        });
+      },
+    });
+
+    // First lookup without track metadata skips LRCLib and gets empty from page.
+    const bare = await svc.handle('r1', track.videoId, null);
+    assert.ok(!('error' in bare));
+    assert.equal(bare.lines, null);
+    assert.equal(lrcCalls, 0);
+
+    // Subsequent lookup once track metadata is available still queries LRCLib.
+    const full = await svc.handle('r2', track.videoId, track);
+    assert.ok(!('error' in full));
+    assert.equal(full.lines?.[0]?.text, 'Found later');
+    assert.equal(lrcCalls, 1);
+  });
+
+  it('does not cache an in-flight lookup that finishes after clear()', async () => {
+    let release!: () => void;
+    let calls = 0;
+    const svc = new LyricsService({
+      page: {
+        getLyrics() {
+          calls += 1;
+          if (calls === 1) {
+            return new Promise((resolve) => {
+              release = () =>
+                resolve({
+                  ok: true,
+                  lines: null,
+                  plain: 'First',
+                  source: 'YouTube Music',
+                });
+            });
+          }
+          return Promise.resolve({
+            ok: true,
+            lines: null,
+            plain: 'Second',
+            source: 'YouTube Music',
+          });
+        },
+      },
+    });
+
+    const firstPromise = svc.handle('r1', track.videoId, null);
+    svc.clear();
+    release();
+    const first = await firstPromise;
+    assert.ok(!('error' in first));
+    assert.equal(first.plain, 'First');
+
+    const second = await svc.handle('r2', track.videoId, null);
+    assert.ok(!('error' in second));
+    assert.equal(second.plain, 'Second');
+    assert.equal(calls, 2);
+  });
 });
 
 describe('lyrics (1.2 / 1.3) on RemoteServer', () => {

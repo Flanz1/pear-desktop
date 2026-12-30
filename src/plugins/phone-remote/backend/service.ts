@@ -85,11 +85,15 @@ class PhoneRemoteService {
   }
 
   start(win: BrowserWindow, config: PhoneRemoteConfig) {
-    return (this.chain = this.chain.then(() => this.doStart(win, config)));
+    return (this.chain = this.chain
+      .catch(() => {})
+      .then(() => this.doStart(win, config)));
   }
 
   stop(reason: 'disabled' | 'shutdown' = 'disabled') {
-    return (this.chain = this.chain.then(() => this.doStop(reason)));
+    return (this.chain = this.chain
+      .catch(() => {})
+      .then(() => this.doStop(reason)));
   }
 
   listDevices(): readonly DeviceRecord[] {
@@ -146,16 +150,23 @@ class PhoneRemoteService {
   }
 
   /** "Reset remote identity": new key, every pairing removed (SPEC 2.1). */
-  async resetIdentity(config: PhoneRemoteConfig) {
-    const wasRunning = this.server !== null;
-    await this.stop('disabled');
-    const state = this.loadState();
-    state.identity = null;
-    state.devices = [];
-    this.stateFile!.save(state);
-    this.state = state;
-    if (wasRunning && this.win) await this.start(this.win, config);
-    this.emit();
+  resetIdentity(config: PhoneRemoteConfig) {
+    return (this.chain = this.chain
+      .catch(() => {})
+      .then(async () => {
+        const wasRunning = this.server !== null;
+        await this.doStop('disabled');
+        const state = this.loadState();
+        state.identity = null;
+        state.devices = [];
+        this.stateFile!.save(state);
+        this.state = state;
+        this.devices = null;
+        if (wasRunning && this.win && !this.win.isDestroyed()) {
+          await this.doStart(this.win, config);
+        }
+        this.emit();
+      }));
   }
 
   // ---- internals ----
@@ -316,6 +327,7 @@ class PhoneRemoteService {
     this.catalogBridge = null;
     this.lyricsBridge?.stop();
     this.lyricsBridge = null;
+    this.devices = null;
     this.pairing = null;
     this.status = { kind: 'stopped' };
     this.emit();

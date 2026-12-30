@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
@@ -118,7 +119,7 @@ class RemoteController(
 
     /** Skips the backoff wait (for a "Retry now" button, or when the network changes). */
     fun retryNow() {
-        wake.value++
+        wake.update { it + 1 }
     }
 
     private suspend fun connectLoop(initial: DesktopCredentials) {
@@ -149,9 +150,13 @@ class RemoteController(
                     }
                 }
             }
-            val ended = s.state.first { it is SessionState.Ended } as SessionState.Ended
-            mirror.cancel()
-            session = null
+            val ended = try {
+                s.state.first { it is SessionState.Ended } as SessionState.Ended
+            } finally {
+                mirror.cancel()
+                s.close()
+                if (session === s) session = null
+            }
             _player.value = null
             _queue.value = null
             val failure = ended.failure

@@ -6,10 +6,14 @@ export class TokenBucket {
   private last: number;
   /** When the client first went over the limit without recovering, or null. */
   private overSince: number | null = null;
+  /** Most recent timestamp a command was rate-limited, or null. */
+  private lastLimited: number | null = null;
 
   private readonly now: () => number;
   private readonly burst: number;
   private readonly perSecond: number;
+  /** How long without a rate-limited command resets the abuse window. */
+  private readonly recoveryMs = 1_000;
 
   constructor(
     now: () => number = Date.now,
@@ -26,15 +30,23 @@ export class TokenBucket {
   /** 'ok', 'limited', or 'abusive' (over the limit continuously for 10 s). */
   take(): 'ok' | 'limited' | 'abusive' {
     const t = this.now();
-    const refill = ((t - this.last) / 1000) * this.perSecond;
+    const dt = Math.max(0, t - this.last);
+    const refill = (dt / 1000) * this.perSecond;
     this.tokens = Math.min(this.burst, this.tokens + refill);
     this.last = t;
     if (this.tokens >= 1) {
       this.tokens -= 1;
-      this.overSince = null;
+      if (this.lastLimited !== null && t - this.lastLimited >= this.recoveryMs) {
+        this.overSince = null;
+        this.lastLimited = null;
+      }
       return 'ok';
     }
+    if (this.lastLimited !== null && t - this.lastLimited >= this.recoveryMs) {
+      this.overSince = null;
+    }
     this.overSince ??= t;
+    this.lastLimited = t;
     return t - this.overSince >= 10_000 ? 'abusive' : 'limited';
   }
 }

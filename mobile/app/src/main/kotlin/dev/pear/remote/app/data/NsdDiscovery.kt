@@ -79,7 +79,9 @@ class NsdDiscovery(context: Context) : EndpointResolver {
             }
             override fun onServiceLost(info: NsdServiceInfo) {
                 main.post {
-                    _found.value = _found.value.filterValues { it.name != info.serviceName }
+                    if (listener === this) {
+                        _found.value = _found.value.filterValues { it.name != info.serviceName }
+                    }
                 }
             }
         }
@@ -124,13 +126,13 @@ class NsdDiscovery(context: Context) : EndpointResolver {
 
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                     main.post {
-                        accept(serviceInfo)
+                        if (listener != null) accept(serviceInfo)
                         resolveNext()
                     }
                 }
             })
         } catch (_: Exception) {
-            resolving = false
+            main.post { resolveNext() }
         }
     }
 

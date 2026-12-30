@@ -3,10 +3,13 @@ package dev.pear.remote.client
 import dev.pear.remote.protocol.ErrorCode
 import dev.pear.remote.protocol.Limits
 import dev.pear.remote.protocol.ServerMessage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -62,7 +65,14 @@ class Thumbnails(
         }
         try {
             p.deferred.start()
-            return p.deferred.await()
+            return try {
+                p.deferred.await()
+            } catch (_: CancellationException) {
+                // Rethrow if this caller was cancelled; return null if clear()
+                // cancelled the shared deferred while switching desktops.
+                currentCoroutineContext().ensureActive()
+                null
+            }
         } finally {
             synchronized(lock) {
                 p.waiters--

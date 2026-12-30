@@ -29,7 +29,7 @@ type PlayerBar = HTMLElement & { getState?: () => GetState };
 const playerBar = () => document.querySelector<PlayerBar>('ytmusic-player-bar');
 
 const readRepeat = (): string | undefined =>
-  playerBar()?.getState?.().queue.repeatMode;
+  playerBar()?.getState?.()?.queue?.repeatMode;
 
 const readShuffle = () => playerBar()?.hasAttribute('shuffle-on') ?? false;
 
@@ -67,7 +67,7 @@ const parseLength = (text: string | undefined): number | null => {
 };
 
 const readQueue = () => {
-  const items = queueElement()?.queue.getItems() ?? null;
+  const items = queueElement()?.queue?.getItems?.() ?? null;
   if (!items) return null;
   return items.map((item, index) => {
     const r = rendererOf(item);
@@ -172,7 +172,7 @@ const attach = (api: MusicPlayer) => {
   observe(document.querySelector('#right-controls .repeat'), ['title']);
   observe(document.querySelector('#like-button-renderer'), ['like-status']);
 
-  const store = queueElement()?.queue.store.store;
+  const store = queueElement()?.queue?.store?.store;
   if (store) {
     let lastItems = store.getState().queue.items;
     const unsubscribe = store.subscribe(() => {

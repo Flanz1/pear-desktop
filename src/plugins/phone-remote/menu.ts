@@ -15,6 +15,7 @@ const formatDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString() : t('plugins.phone-remote.menu.never');
 
 let refreshHooked = false;
+let currentRefresh: (() => void | Promise<void>) | null = null;
 
 export const onMenu = async ({
   getConfig,
@@ -22,10 +23,11 @@ export const onMenu = async ({
   window,
   refresh,
 }: MenuContext<PhoneRemoteConfig>): Promise<MenuTemplate> => {
+  currentRefresh = refresh;
   if (!refreshHooked) {
     refreshHooked = true;
     service.onChange(() => {
-      Promise.resolve(refresh()).catch(() => {});
+      Promise.resolve(currentRefresh?.()).catch(() => {});
     });
   }
   const config = await getConfig();
