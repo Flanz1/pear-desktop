@@ -220,7 +220,7 @@ export class PlayerBridge implements PlayerPort {
         break;
       case 'queue.play': {
         const queue = await this.getQueue();
-        if (!queue) return 'not_ready';
+        if (!queue || this.win.isDestroyed()) return 'not_ready';
         const item = queue.items.find((i) => i.index === cmd.index);
         if (!item || item.videoId !== cmd.videoId) return 'stale_queue';
         c.setQueueIndex(cmd.index);
@@ -233,7 +233,9 @@ export class PlayerBridge implements PlayerPort {
   // ---- IPC from the page bridge (only from our own window) ----
 
   private readonly onSnapshot = (event: IpcMainEvent, snapshot: unknown) => {
-    if (event.sender !== this.win.webContents) return;
+    if (this.win.isDestroyed() || event.sender !== this.win.webContents) {
+      return;
+    }
     if (!snapshot || typeof snapshot !== 'object') return;
     this.tracker.setPage(snapshot);
   };
@@ -243,7 +245,9 @@ export class PlayerBridge implements PlayerPort {
     requestId: unknown,
     items: unknown,
   ) => {
-    if (event.sender !== this.win.webContents) return;
+    if (this.win.isDestroyed() || event.sender !== this.win.webContents) {
+      return;
+    }
     if (typeof requestId !== 'string') return;
     const resolve = this.pendingQueue.get(requestId);
     if (!resolve) return;

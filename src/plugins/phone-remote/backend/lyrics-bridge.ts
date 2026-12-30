@@ -98,7 +98,9 @@ export class LyricsBridge implements LyricsPagePort, LyricsRomanizer {
     requestId: unknown,
     reply: unknown,
   ) => {
-    if (event.sender !== this.win.webContents) return;
+    if (this.win.isDestroyed() || event.sender !== this.win.webContents) {
+      return;
+    }
     if (typeof requestId !== 'string') return;
     const resolve = this.pending.get(requestId);
     if (!resolve) return;
@@ -111,7 +113,9 @@ export class LyricsBridge implements LyricsPagePort, LyricsRomanizer {
     requestId: unknown,
     reply: unknown,
   ) => {
-    if (event.sender !== this.win.webContents) return;
+    if (this.win.isDestroyed() || event.sender !== this.win.webContents) {
+      return;
+    }
     if (typeof requestId !== 'string') return;
     const resolve = this.pendingRomanize.get(requestId);
     if (!resolve) return;

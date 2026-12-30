@@ -384,11 +384,11 @@ class BrowseViewModel(application: Application) : AndroidViewModel(application) 
         h.loadingMore = true
         viewModelScope.launch {
             try {
-                when (val r = more(h, cursor)) {
+                val r = more(h, cursor)
+                if (h.page?.continuation != cursor) return@launch
+                when (r) {
                     is Reply.Ok -> {
-                        if (h.page?.continuation == cursor) {
-                            h.page = CatalogPaging.merge(h.page, r.value)
-                        }
+                        h.page = CatalogPaging.merge(h.page, r.value)
                     }
                     // The cursor expired: reload the page quietly once (SPEC 10.2).
                     is Reply.Rejected -> when (r.code) {

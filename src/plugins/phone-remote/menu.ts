@@ -51,7 +51,9 @@ export const onMenu = async ({
     {
       label: t('plugins.phone-remote.menu.pair'),
       enabled: status.kind === 'running',
-      click: () => service.openPairing(),
+      click: () => {
+        service.openPairing().catch(() => {});
+      },
     },
     {
       label: t('plugins.phone-remote.menu.devices', { count: devices.length }),

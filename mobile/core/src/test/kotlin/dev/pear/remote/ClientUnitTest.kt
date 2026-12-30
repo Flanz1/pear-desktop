@@ -117,4 +117,46 @@ class ClientUnitTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `rapid start and stop across desktops never leaves stale status or session`() = runBlocking {
+        val parentJob = SupervisorJob()
+        val scope = CoroutineScope(parentJob + Dispatchers.IO)
+        try {
+            val store = InMemoryCredentialStore()
+            val idA = "5f0c6d1e-9a2b-4c3d-8e7f-6a5b4c3d2e1f"
+            val idB = "6f0c6d1e-9a2b-4c3d-8e7f-6a5b4c3d2e1f"
+            fun creds(id: String, name: String) = DesktopCredentials(
+                instanceId = id,
+                deviceId = "0b7e2f4a-3c1d-4e5f-8a9b-1c2d3e4f5a6b",
+                token = "A".repeat(43),
+                fingerprint = "B".repeat(43),
+                lastHost = "127.0.0.1",
+                lastPort = 1,
+                name = name,
+            )
+            store.put(creds(idA, "PC A"))
+            store.put(creds(idB, "PC B"))
+            val controller = RemoteController(
+                scope,
+                store,
+                AppInfo("pear-remote-android", "1.0.0"),
+                backoffMs = listOf(50),
+            )
+            repeat(10) {
+                controller.start(idA)
+                delay(5)
+                controller.start(idB)
+                delay(5)
+                controller.stop()
+            }
+            delay(100)
+            assertEquals(dev.pear.remote.client.ConnectionStatus.Idle, controller.status.value)
+            assertNull(controller.session)
+            val activeChildren = parentJob.children.filter { it.isActive }.toList()
+            assertEquals(0, activeChildren.size, "leaked coroutines after rapid switching: $activeChildren")
+        } finally {
+            scope.cancel()
+        }
+    }
 }

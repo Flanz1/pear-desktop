@@ -338,6 +338,82 @@ describe('LyricsService', () => {
     assert.equal(second.plain, 'Second');
     assert.equal(calls, 2);
   });
+
+  it('does not cache empty lyrics when one source transiently failed', async () => {
+    let lrcAttempt = 0;
+    const svcLrcTransient = new LyricsService({
+      page: {
+        getLyrics() {
+          return Promise.resolve({
+            ok: true,
+            lines: null,
+            plain: null,
+            source: null,
+          });
+        },
+      },
+      lrclibFetch() {
+        lrcAttempt += 1;
+        if (lrcAttempt <= 2) {
+          return Promise.resolve({
+            ok: false,
+            status: 500,
+            text: () => Promise.resolve(''),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          text: () =>
+            Promise.resolve(
+              JSON.stringify({ syncedLyrics: '[00:02.00]Recovered' }),
+            ),
+        });
+      },
+    });
+
+    const first = await svcLrcTransient.handle('r1', track.videoId, track);
+    assert.ok(!('error' in first));
+    assert.equal(first.lines, null);
+    assert.equal(first.plain, null);
+
+    const second = await svcLrcTransient.handle('r2', track.videoId, track);
+    assert.ok(!('error' in second));
+    assert.equal(second.lines?.[0]?.text, 'Recovered');
+
+    let pageAttempt = 0;
+    const svcPageTransient = new LyricsService({
+      page: {
+        getLyrics() {
+          pageAttempt += 1;
+          if (pageAttempt === 1) {
+            return Promise.resolve({ ok: false, code: 'unavailable' });
+          }
+          return Promise.resolve({
+            ok: true,
+            lines: null,
+            plain: 'Recovered from page',
+            source: 'YouTube Music',
+          });
+        },
+      },
+      lrclibFetch() {
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          text: () => Promise.resolve(''),
+        });
+      },
+    });
+
+    const p1 = await svcPageTransient.handle('r3', track.videoId, track);
+    assert.ok(!('error' in p1));
+    assert.equal(p1.plain, null);
+
+    const p2 = await svcPageTransient.handle('r4', track.videoId, track);
+    assert.ok(!('error' in p2));
+    assert.equal(p2.plain, 'Recovered from page');
+  });
 });
 
 describe('lyrics (1.2 / 1.3) on RemoteServer', () => {

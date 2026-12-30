@@ -7,6 +7,7 @@ import dev.pear.remote.protocol.ProtocolVersion
 import dev.pear.remote.protocol.ServerMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +79,7 @@ class RemoteController(
     private var loop: Job? = null
     private val wake = MutableStateFlow(0)
     private val pairing = Pairing(http, app)
+    @Volatile private var generation = 0L
 
     /** Connects to [instanceId] and keeps the connection up until [stop]. */
     @Synchronized
@@ -93,13 +95,14 @@ class RemoteController(
             }
             return
         }
+        val gen = ++generation
         runningFor = instanceId
         // Refs are issued per desktop: another desktop's covers are someone else's refs.
         if (thumbsFor != instanceId) {
             thumbnails.clear()
             thumbsFor = instanceId
         }
-        loop = scope.launch { connectLoop(creds) }
+        loop = scope.launch { connectLoop(creds, gen) }
     }
 
     @Volatile private var runningFor: String? = null
@@ -107,6 +110,7 @@ class RemoteController(
     /** Closes the connection and stops reconnecting. */
     @Synchronized
     fun stop() {
+        generation++
         loop?.cancel()
         loop = null
         runningFor = null
@@ -122,45 +126,77 @@ class RemoteController(
         wake.update { it + 1 }
     }
 
-    private suspend fun connectLoop(initial: DesktopCredentials) {
+    @Synchronized
+    private fun ifCurrent(gen: Long, block: () -> Unit): Boolean {
+        if (gen != generation) return false
+        block()
+        return true
+    }
+
+    @Synchronized
+    private fun attachSession(gen: Long, s: RemoteSession): Boolean {
+        if (gen != generation) return false
+        session = s
+        s.queueVisible = queueVisible
+        return true
+    }
+
+    @Synchronized
+    private fun detachSession(gen: Long, s: RemoteSession) {
+        if (session === s) session = null
+        if (gen == generation) {
+            _player.value = null
+            _queue.value = null
+        }
+    }
+
+    private suspend fun connectLoop(initial: DesktopCredentials, gen: Long) {
         var creds = initial
         var attempt = 0
         var triedResolve = false
-        while (true) {
+        while (gen == generation) {
             attempt++
-            _status.value = ConnectionStatus.Connecting(creds, attempt)
+            if (!ifCurrent(gen) { _status.value = ConnectionStatus.Connecting(creds, attempt) }) return
             val s = RemoteSession(scope, http, app, creds, creds.endpoint, clock, helloVersion)
-            session = s
-            s.queueVisible = queueVisible
-            val mirror = scope.launch {
-                launch { s.player.collect { _player.value = it } }
-                launch { s.queue.collect { _queue.value = it } }
-                launch {
-                    s.state.collect { st ->
-                        if (st is SessionState.Connected) {
-                            // Remember the working address and the desktop's current name.
-                            var updated = creds
-                            if (st.welcome.name != creds.name) updated = updated.withName(st.welcome.name)
-                            if (updated !== creds) {
-                                store.put(updated)
-                                creds = updated
+            if (!attachSession(gen, s)) {
+                s.close()
+                return
+            }
+            var wasConnected = false
+            val ended = try {
+                coroutineScope {
+                    val mirror = launch {
+                        launch { s.player.collect { p -> ifCurrent(gen) { _player.value = p } } }
+                        launch { s.queue.collect { q -> ifCurrent(gen) { _queue.value = q } } }
+                        launch {
+                            s.state.collect { st ->
+                                if (st is SessionState.Connected) {
+                                    // Remember the working address and the desktop's current name.
+                                    var updated = creds
+                                    if (st.welcome.name != creds.name) updated = updated.withName(st.welcome.name)
+                                    if (updated !== creds && gen == generation) {
+                                        store.put(updated)
+                                        creds = updated
+                                    }
+                                    if (ifCurrent(gen) { _status.value = ConnectionStatus.Connected(creds, st.welcome) }) {
+                                        wasConnected = true
+                                    }
+                                }
                             }
-                            _status.value = ConnectionStatus.Connected(creds, st.welcome)
                         }
                     }
+                    try {
+                        s.state.first { it is SessionState.Ended } as SessionState.Ended
+                    } finally {
+                        mirror.cancel()
+                    }
                 }
-            }
-            val ended = try {
-                s.state.first { it is SessionState.Ended } as SessionState.Ended
             } finally {
-                mirror.cancel()
                 s.close()
-                if (session === s) session = null
+                detachSession(gen, s)
             }
-            _player.value = null
-            _queue.value = null
+            if (gen != generation) return
             val failure = ended.failure
-            val wasConnected = _status.value is ConnectionStatus.Connected
             if (wasConnected) {
                 attempt = 0
                 triedResolve = false
@@ -168,8 +204,10 @@ class RemoteController(
 
             if (failure.forgetCredentials) store.remove(creds.instanceId)
             if (!failure.retryable) {
-                _status.value = ConnectionStatus.Stopped(creds, failure)
-                runningFor = null
+                ifCurrent(gen) {
+                    _status.value = ConnectionStatus.Stopped(creds, failure)
+                    runningFor = null
+                }
                 return
             }
 
@@ -177,6 +215,7 @@ class RemoteController(
             if (failure is Failure.Unreachable && !triedResolve) {
                 triedResolve = true
                 val found = withTimeoutOrNull(5_000) { resolver.resolve(creds.instanceId) }
+                if (gen != generation) return
                 if (found != null && found != creds.endpoint) {
                     creds = creds.withEndpoint(found)
                     store.put(creds)
@@ -185,7 +224,7 @@ class RemoteController(
             }
 
             val wait = backoffMs[(attempt - 1).coerceIn(0, backoffMs.lastIndex)]
-            _status.value = ConnectionStatus.Retrying(creds, failure, attempt, wait)
+            if (!ifCurrent(gen) { _status.value = ConnectionStatus.Retrying(creds, failure, attempt, wait) }) return
             val w = wake.value
             withTimeoutOrNull(wait) { wake.first { it != w } }
             triedResolve = false

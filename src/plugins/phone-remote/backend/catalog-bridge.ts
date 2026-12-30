@@ -64,7 +64,9 @@ export class CatalogBridge implements CatalogPagePort {
     requestId: unknown,
     reply: unknown,
   ) => {
-    if (event.sender !== this.win.webContents) return;
+    if (this.win.isDestroyed() || event.sender !== this.win.webContents) {
+      return;
+    }
     if (typeof requestId !== 'string') return;
     const resolve = this.pending.get(requestId);
     if (!resolve) return;

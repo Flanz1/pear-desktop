@@ -75,7 +75,7 @@ class NsdDiscovery(context: Context) : EndpointResolver {
             }
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
             override fun onServiceFound(info: NsdServiceInfo) {
-                main.post { enqueueResolve(info) }
+                main.post { if (listener === this) enqueueResolve(info) }
             }
             override fun onServiceLost(info: NsdServiceInfo) {
                 main.post {
@@ -113,6 +113,11 @@ class NsdDiscovery(context: Context) : EndpointResolver {
 
     @Suppress("DEPRECATION")
     private fun resolveNext() {
+        val active = listener ?: run {
+            resolving = false
+            resolveQueue.clear()
+            return
+        }
         val next = resolveQueue.removeFirstOrNull() ?: run {
             resolving = false
             return
@@ -126,7 +131,7 @@ class NsdDiscovery(context: Context) : EndpointResolver {
 
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
                     main.post {
-                        if (listener != null) accept(serviceInfo)
+                        if (listener === active) accept(serviceInfo)
                         resolveNext()
                     }
                 }
